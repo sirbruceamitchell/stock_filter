@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Patient FRED fetcher.
 #
-# FRED rate-limits a client that asks for several series in quick succession:
-# it first resets HTTP/2 streams, then stops answering altogether for a while.
 # This script fetches one series at a time with long pauses, skipping anything
 # already cached, and is safe to re-run. `make data` uses the Python fetchers
 # and only needs this on a throttled connection.
+#
+# Do not add `-A`: FRED's edge tarpits unrecognised User-Agent strings (that,
+# not rate limiting, is what made this script spin for an hour on 2026-12-09 —
+# see DECISIONS.md D8). curl's own default UA is served normally.
 #
 #   bash scripts/fetch_fred_patient.sh [retrieval-date]
 
@@ -25,7 +27,6 @@ for round in $(seq 1 "$ROUNDS"); do
     if [ -s "$f" ]; then continue; fi
     missing=$((missing + 1))
     if curl -sSL --fail --max-time 60 \
-         -A "stock-filter-research/1.0 (+local analysis script)" \
          -o "$f.part" "https://fred.stlouisfed.org/graph/fredgraph.csv?id=$s" 2>/dev/null \
        && [ -s "$f.part" ]; then
       mv "$f.part" "$f"

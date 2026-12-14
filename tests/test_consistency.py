@@ -90,6 +90,40 @@ def test_outcome_table_matches_the_reference(recomputed):
         )
 
 
+def test_eight_state_table_matches_the_reference(daily, defaults, recomputed):
+    """§5.3 for the credit axis: the app's live eight-state table is the
+    pipeline's, to the last decimal and the same bootstrap draw."""
+    if not C.REFERENCE_TABLE8_PARQUET.exists():
+        pytest.skip("eight-state reference table missing; run `make model`")
+    col = f"credit_{defaults['credit_source']}"
+    if col not in daily:
+        pytest.skip("credit spread not in daily.parquet; run `make model`")
+
+    expected = pd.read_parquet(C.REFERENCE_TABLE8_PARQUET)
+    _, pct, _ = C.VOL_SOURCE_COLUMNS[defaults["vol_source"]]
+    kal, _, out = recomputed
+    credit_pct = S.credit_percentile(
+        daily[col].astype("float64"),
+        window=int(defaults["credit_percentile_window"]),
+    )
+    state8 = S.classify8(
+        kal.p_up, daily[pct], credit_pct, defaults["vol_threshold_pct"],
+        defaults["credit_threshold_pct"], valid=~daily["is_burnin"],
+    )
+    actual = O.outcome_table(state8, out)
+
+    pd.testing.assert_series_equal(actual["state"], expected["state"])
+    for col_ in ("n_days", "n_crash_days", "n_episodes", "thin"):
+        pd.testing.assert_series_equal(
+            actual[col_], expected[col_], check_dtype=False, check_names=False
+        )
+    for col_ in ("share", "crash_rate", "crash_rate_lo", "crash_rate_hi"):
+        np.testing.assert_allclose(
+            actual[col_].to_numpy(), expected[col_].to_numpy(),
+            rtol=1e-9, atol=1e-12, err_msg=f"{col_} differs from the pipeline",
+        )
+
+
 def test_bootstrap_is_deterministic(recomputed):
     """A seeded bootstrap must give the same interval twice."""
     _, state, out = recomputed
@@ -126,6 +160,7 @@ def test_processed_files_all_exist():
     required = [
         C.DAILY_PARQUET, C.REFERENCE_PARQUET, C.MARKOV_PARQUET,
         C.EPISODES_PARQUET, C.GARCH_PARAMS_PARQUET, C.MANIFEST_PATH,
+        C.REFERENCE_TABLE_PARQUET, C.REFERENCE_TABLE8_PARQUET,
     ]
     missing = [p.name for p in required if not p.exists()]
     assert not missing, f"missing processed outputs: {missing}"

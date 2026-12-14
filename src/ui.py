@@ -28,12 +28,28 @@ class Controls:
     vol_source: str
     vol_source_label: str
     cost_bps: int
+    credit_axis: bool
+    credit_threshold_pct: int
+    credit_source: str
+    credit_source_label: str
+    credit_percentile_window: int
+    credit_window_label: str
 
     @property
     def key(self) -> tuple:
         return (
             self.vol_source, self.trend_memory_days, self.vol_threshold_pct,
             self.horizon_days, self.crash_threshold_pct, self.cost_bps,
+            self.credit_axis, self.credit_threshold_pct, self.credit_source,
+            self.credit_percentile_window,
+        )
+
+    @property
+    def credit_args(self) -> tuple:
+        """The three arguments every credit computation takes, in order."""
+        return (
+            self.credit_source, self.credit_percentile_window,
+            self.credit_threshold_pct,
         )
 
 
@@ -41,7 +57,11 @@ def _index_of(options: list, default) -> int:
     return options.index(default) if default in options else 0
 
 
-def sidebar_controls(show: tuple[str, ...] = ("trend", "vol", "horizon", "crash", "source", "cost")) -> Controls:
+def sidebar_controls(
+    show: tuple[str, ...] = (
+        "trend", "vol", "horizon", "crash", "source", "cost", "credit",
+    ),
+) -> Controls:
     """Render the sidebar and return the current control values.
 
     ``show`` lists which controls are relevant to the current page; the others
@@ -57,6 +77,11 @@ def sidebar_controls(show: tuple[str, ...] = ("trend", "vol", "horizon", "crash"
     src = C.control("vol_source")
     src_labels = list(src["options"].keys())
     cost_opts = list(C.control("cost_bps")["options"])
+    cred_thr_opts = list(C.control("credit_threshold_pct")["options"])
+    cred_src = C.control("credit_source")
+    cred_src_labels = list(cred_src["options"].keys())
+    cred_win = C.control("credit_percentile_window")
+    cred_win_labels = list(cred_win["options"].keys())
 
     with st.sidebar:
         st.markdown("### Controls")
@@ -140,9 +165,72 @@ def sidebar_controls(show: tuple[str, ...] = ("trend", "vol", "horizon", "crash"
         st.caption(
             f"Volatility source: {C.VOL_SOURCE_CAVEAT[src['options'][source_label]]}"
         )
+
+        # Credit axis (phase 2). Grouped in an expander because it adds four
+        # knobs to a sidebar that already had six, and the default answer to all
+        # four is "leave them alone".
+        cred_default_axis = bool(C.control("credit_axis")["default"])
+        if "credit" in show:
+            with st.expander("Credit axis", expanded=False):
+                credit_axis = st.checkbox(
+                    "Use credit as a third axis (8 states)",
+                    value=st.session_state.get("credit_axis", cred_default_axis),
+                    key="credit_axis",
+                    help="Off gives the four trend x volatility states. On splits "
+                         "each of them by credit, which answers more but spreads "
+                         "12 crash episodes across 8 cells.",
+                )
+                credit_threshold = st.select_slider(
+                    "Call credit wide above this percentile",
+                    options=cred_thr_opts,
+                    value=st.session_state.get(
+                        "credit_threshold_pct",
+                        C.control("credit_threshold_pct")["default"],
+                    ),
+                    key="credit_threshold_pct",
+                    help="The spread compared with its own history, the same way "
+                         "volatility is.",
+                )
+                credit_source_label = st.radio(
+                    "Spread",
+                    options=cred_src_labels,
+                    index=_index_of(
+                        cred_src_labels,
+                        st.session_state.get("credit_source_label", cred_src["default"]),
+                    ),
+                    key="credit_source_label",
+                    help="Baa-Aaa is a pure credit-quality spread and the only one "
+                         "reaching 1929-32. The daily pair starts in 1986.",
+                )
+                credit_window_label = st.radio(
+                    "Percentile reference window",
+                    options=cred_win_labels,
+                    index=_index_of(
+                        cred_win_labels,
+                        st.session_state.get("credit_window_label", cred_win["default"]),
+                    ),
+                    key="credit_window_label",
+                    help="Expanding ranks today against all history since 1928, "
+                         "which is anchored by the 1931-33 peak. 10 years ranks it "
+                         "against the recent credit cycle. Both are causal.",
+                )
+        else:
+            credit_axis = st.session_state.get("credit_axis", cred_default_axis)
+            credit_threshold = st.session_state.get(
+                "credit_threshold_pct", C.control("credit_threshold_pct")["default"]
+            )
+            credit_source_label = st.session_state.get(
+                "credit_source_label", cred_src["default"]
+            )
+            credit_window_label = st.session_state.get(
+                "credit_window_label", cred_win["default"]
+            )
+
         if st.button("Reset to the declared defaults", width="stretch"):
             for k in ("trend_memory_label", "vol_threshold_pct", "horizon_label",
-                      "crash_threshold_pct", "vol_source_label", "cost_bps"):
+                      "crash_threshold_pct", "vol_source_label", "cost_bps",
+                      "credit_axis", "credit_threshold_pct", "credit_source_label",
+                      "credit_window_label"):
                 st.session_state.pop(k, None)
             st.rerun()
 
@@ -156,6 +244,12 @@ def sidebar_controls(show: tuple[str, ...] = ("trend", "vol", "horizon", "crash"
         vol_source=src["options"][source_label],
         vol_source_label=source_label,
         cost_bps=int(cost),
+        credit_axis=bool(credit_axis),
+        credit_threshold_pct=int(credit_threshold),
+        credit_source=cred_src["options"][credit_source_label],
+        credit_source_label=credit_source_label,
+        credit_percentile_window=int(cred_win["options"][credit_window_label]),
+        credit_window_label=credit_window_label,
     )
 
 
@@ -323,14 +417,51 @@ def footer(controls: Controls | None = None) -> None:
                 st.markdown(f"- {w}")
 
 
+def outcome_display_table(table: pd.DataFrame, crash_threshold_pct: int) -> pd.DataFrame:
+    """Format an outcome table for display, for four or eight states alike.
+
+    Shared so the four-state and eight-state views cannot drift apart in
+    rounding or column order.
+    """
+    display = table.copy()
+    display["State"] = [
+        "All days" if s == "all days" else C.state_label(s) for s in display["state"]
+    ]
+    display["Share of days"] = display["share"].map(lambda v: f"{v * 100:.0f}%")
+    display["Median return"] = display["ret_median_pct"].map(lambda v: f"{v:+.1f}%")
+    display["10th-90th pct return"] = [
+        f"{lo:+.0f}% to {hi:+.0f}%"
+        for lo, hi in zip(display["ret_p10_pct"], display["ret_p90_pct"])
+    ]
+    display["Median worst fall"] = display["dd_median_pct"].map(lambda v: f"-{v:.1f}%")
+    display["90th pct worst fall"] = display["dd_p90_pct"].map(lambda v: f"-{v:.1f}%")
+    display[f"P(fall {crash_threshold_pct}%+)"] = display["crash_rate"].map(
+        lambda v: f"{v * 100:.1f}%"
+    )
+    display["90% interval"] = [
+        f"{lo * 100:.1f}-{hi * 100:.1f}%"
+        for lo, hi in zip(display["crash_rate_lo"], display["crash_rate_hi"])
+    ]
+    display["Distinct episodes"] = [
+        f"{n}" + ("  ⚠" if thin else "")
+        for n, thin in zip(display["n_episodes"], display["thin"])
+    ]
+    display["Days"] = display["n_days"].map(lambda v: f"{v:,}")
+    return display[[
+        "State", "Share of days", "Days", "Median return", "10th-90th pct return",
+        "Median worst fall", "90th pct worst fall",
+        f"P(fall {crash_threshold_pct}%+)", "90% interval", "Distinct episodes",
+    ]]
+
+
 def thin_cell_warning(table: pd.DataFrame) -> None:
     thin = table[table.get("thin", False) == True]  # noqa: E712
     if len(thin):
-        names = ", ".join(C.STATE_LABELS.get(s, s) for s in thin["state"])
+        names = ", ".join(C.state_label(s) for s in thin["state"])
         min_eps = C.settings()["report"]["min_episodes_flag"]
         st.warning(
-            f"**Thin evidence.** {names} rest on fewer than {min_eps} distinct "
-            "drawdown episodes. Treat those rows as indicative of very little: "
-            "the day counts look large only because overlapping windows reuse "
-            "the same few episodes."
+            f"**Thin evidence — {len(thin)} of {len(table) - 1} cells.** {names} rest "
+            f"on fewer than {min_eps} distinct drawdown episodes. Treat those rows as "
+            "indicative of very little: the day counts look large only because "
+            "overlapping windows reuse the same few episodes."
         )

@@ -44,6 +44,17 @@ rows = [
      "Retrieved": retrieved.get("FRED DTB3", "—")},
     {"Series": "NBER recessions", "Source": sources.get("recession_flag", "—"),
      "Use": "chart shading", "Retrieved": retrieved.get("FRED USREC", "—")},
+    {"Series": "Moody's Baa & Aaa, monthly 1919-",
+     "Source": sources.get("credit_baa_aaa_m", "—"),
+     "Use": "the credit axis (default)", "Retrieved": retrieved.get("FRED BAA", "—")},
+    {"Series": "Moody's Baa & Aaa, daily 1986-",
+     "Source": sources.get("credit_baa_aaa_d", "—"),
+     "Use": "credit alternative, and the lag cross-check",
+     "Retrieved": retrieved.get("FRED DBAA", "—")},
+    {"Series": "10-year Treasury, daily 1962-",
+     "Source": sources.get("credit_baa_10y_d", "—"),
+     "Use": "credit alternative (Baa less 10-year)",
+     "Retrieved": retrieved.get("FRED DGS10", "—")},
 ]
 st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
 
@@ -235,6 +246,75 @@ of the state map is an artefact of one volatility model.
 """
         )
 
+# --------------------------------------------------------------- 4b. credit
+st.markdown("## 4b · The credit axis")
+credit_meta = manifest.get("credit", {})
+stats = (credit_meta.get("stats") or {}).get(
+    credit_meta.get("default_source", "baa_aaa_m"), {}
+)
+st.markdown(
+    f"""
+**The spread.** Moody's **Baa less Aaa** seasoned corporate yields. Both legs
+are corporate bonds, so the Treasury and duration components cancel and what is
+left is compensation for credit quality alone — the extra yield demanded to
+hold the lowest investment-grade rung instead of the highest. Baa less the
+10-year Treasury is offered as an alternative; it mixes credit with the term
+structure, and it starts in 1986 rather than 1919.
+
+**Wide or tight.** Exactly the volatility axis's construction: the spread is
+ranked against its own past and called *wide* at or above the threshold control
+(default the 80th percentile), *tight* below. A fixed level in percentage points
+would not be comparable across a century in which the whole yield structure
+moved.
+
+**The publication lag, and why it is not optional.** FRED stamps the monthly
+Moody's series on the first of the month it describes, but the figure **is the
+average of that month's daily observations** — verified here against the daily
+series over {stats.get('vs_daily_n_days', 0):,} overlapping days, and month by
+month to within 0.013pp. October 1929's average cannot be known until 31 October
+1929. Taking the stamp at face value would therefore hand the filter up to a
+month of the future at precisely the dates this report is about, so each
+observation is published to the filter on the **first trading day of the
+following month** and held until the next arrives.
+
+What that costs: the figure in force is a median of
+**{stats.get('age_median_days', float('nan')):.0f} days old**
+(90th percentile {stats.get('age_p90_days', float('nan')):.0f},
+maximum {stats.get('age_max_days', float('nan')):.0f}). Against the true daily
+spread, where both exist, the lagged monthly series correlates
+**{stats.get('vs_daily_corr', float('nan')):.3f}** with a mean absolute gap of
+**{stats.get('vs_daily_mean_abs_pp', float('nan')):.3f}pp** — but a maximum gap
+of **{stats.get('vs_daily_max_abs_pp', float('nan')):.2f}pp**, on
+{stats.get('vs_daily_max_abs_on', '—')}. The lag bites hardest exactly when
+credit moves fastest, which is the caveat that matters rather than the average.
+The Explorer's credit panel draws the unlagged daily series over the monthly one
+from 1986 so this is visible rather than asserted.
+
+**The expanding reference window has a known distortion.** Ranked against all
+history since 1928, the bar is anchored by the 1931–33 peak of 5.64pp: its 80th
+percentile was 3.25pp in 1935 and is still 1.42pp today. Whole post-war decades
+therefore contain no credit-wide day, and March 2020 ranks at the 42nd
+percentile. The volatility axis does not suffer this — volatility mean-reverts,
+and 2020 reaches 0.999 — so the windowed alternative is offered for credit only.
+A causal **10-year rolling** window is selectable in the sidebar; it puts the
+share of wide days near the 20% the threshold implies and orders the cells more
+sensibly, and **both are reported**. The expanding version remains the declared
+default because it was fixed in advance and §8 forbids swapping a default
+because the results look better (`DECISIONS.md` C8, C9).
+
+**Eight states.** Each of the four trend × volatility states splits by credit.
+This was Sage's call with the cost stated in advance, and the cost is real: at
+the default settings **{credit_meta.get('n_thin_cells_at_defaults', '?')} of
+{credit_meta.get('n_cells', '?')}** cells rest on fewer than
+{C.settings()['report']['min_episodes_flag']} distinct crash episodes. Every
+cell carries its episode count in place, and the two with none at all say "no
+episodes" rather than printing a 0.0% that could be mistaken for safety. The
+share-weighted average of the eight conditional rates still equals the
+unconditional rate exactly, for every control setting — tested in
+`tests/test_credit.py`.
+"""
+)
+
 # ------------------------------------------------------------- 5. outcomes
 st.markdown("## 5 · Forward outcomes and uncertainty")
 boot = manifest.get("bootstrap", {})
@@ -327,6 +407,11 @@ st.markdown(
 6. **Survivorship and splicing.** The index is reconstituted continuously and
    the pre-1957 history is a different, narrower index. Both make the early
    sample less comparable with the late one than a single line suggests.
+7. **The credit axis is thinner than it looks.** Eight cells over about a dozen
+   drawdowns leaves most of them resting on one or two episodes and two on none,
+   and on the default monthly series the credit reading is a median of 15 days
+   stale — it called 2020 tight throughout the fall. Treat the credit split as a
+   description of which days were alike, not as a ranking you could act on.
 """
 )
 

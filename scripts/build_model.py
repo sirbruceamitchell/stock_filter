@@ -164,6 +164,33 @@ def main(argv: list[str] | None = None) -> int:
         retrieved["FRED DTB3"] = D.load_fred("DTB3").attrs["retrieved"]
         retrieved["FRED TB3MS"] = D.load_fred("TB3MS").attrs["retrieved"]
 
+    # ----------------------------------------------------------- credit axis
+    # The aligned spreads are written here because the app cannot reach
+    # data/raw (git-ignored, never deployed). The trailing percentile and the
+    # tight/wide legs stay live in the app: they are cheap, and they depend on
+    # two controls.
+    credit_sources: dict[str, str] = {}
+    credit_stats: dict[str, dict] = {}
+    for key in D.CREDIT_SOURCES:
+        try:
+            spread, label = D.credit_spread(daily.index, key)
+        except FileNotFoundError as exc:
+            warnings_log.append(f"credit source {key} unavailable: {exc}")
+            _step(f"credit spread {key}: UNAVAILABLE ({exc})")
+            continue
+        daily[f"credit_{key}"] = spread.astype("float32").astype("float64")
+        credit_sources[key] = label
+        credit_stats[key] = D.credit_alignment_stats(daily.index, key)
+        _step(f"credit spread {key}: {int(spread.notna().sum()):,} days, {label}")
+    if credit_sources:
+        for series in ("BAA", "AAA", "DBAA", "DAAA", "DGS10"):
+            try:
+                retrieved[f"FRED {series}"] = D.load_fred(series).attrs["retrieved"]
+            except FileNotFoundError:
+                pass
+    else:
+        warnings_log.append("no credit source available: the credit axis is off")
+
     usrec, usrec_source = D.recession_flag(daily.index)
     daily["usrec"] = usrec
     _step(f"recession flag: {usrec_source}")
@@ -245,6 +272,37 @@ def main(argv: list[str] | None = None) -> int:
         }
     )
 
+    # The eight-state reference, at the declared credit defaults, so the
+    # consistency test covers the credit axis the same way it covers the rest.
+    table8 = None
+    credit_col = f"credit_{defaults['credit_source']}"
+    if credit_col in daily:
+        credit_pct = S.credit_percentile(
+            daily[credit_col], window=int(defaults["credit_percentile_window"])
+        )
+        state8 = S.classify8(
+            kal.p_up, daily[pct_col], credit_pct,
+            defaults["vol_threshold_pct"], defaults["credit_threshold_pct"],
+            valid=valid,
+        )
+        reference["credit_pct"] = credit_pct
+        reference["state8"] = state8.astype("object")
+        table8 = O.outcome_table(state8, out)
+        w8, b8 = O.base_rate_identity(table8)
+        n_thin = int(table8["thin"].sum())
+        _step(f"    eight-state base-rate identity: weighted {w8:.6f} vs {b8:.6f}; "
+              f"{n_thin}/{len(table8) - 1} cells below the episode floor")
+        if abs(w8 - b8) > 1e-9:
+            warnings_log.append(
+                f"eight-state base-rate identity off by {abs(w8 - b8):.2e}"
+            )
+        if n_thin:
+            warnings_log.append(
+                f"{n_thin} of {len(table8) - 1} eight-state cells rest on fewer than "
+                f"{cfg['report']['min_episodes_flag']} distinct crash episodes at the "
+                "default settings (expected: see DECISIONS.md C5)"
+            )
+
     # ------------------------------------------------------- side-car series
     side: dict[str, pd.DataFrame] = {}
     try:
@@ -290,6 +348,10 @@ def main(argv: list[str] | None = None) -> int:
     markov_frame.to_parquet(C.MARKOV_PARQUET, index=True)
     eps.to_parquet(C.EPISODES_PARQUET, index=False)
     table.to_parquet(C.DATA_PROCESSED / "reference_outcome_table.parquet", index=False)
+    if table8 is not None:
+        table8.to_parquet(
+            C.DATA_PROCESSED / "reference_outcome_table8.parquet", index=False
+        )
 
     params_rows = [p.as_dict() | {"kind": "walk-forward"} for p in wf.params]
     params_rows.append(params_fs.as_dict() | {"kind": "full-sample"})
@@ -305,7 +367,20 @@ def main(argv: list[str] | None = None) -> int:
         "git_commit": _git_commit(),
         "versions": _versions(),
         "data_retrieved": retrieved,
-        "sources": {"cash_return": cash_source, "recession_flag": usrec_source},
+        "sources": {
+            "cash_return": cash_source,
+            "recession_flag": usrec_source,
+            **{f"credit_{k}": v for k, v in credit_sources.items()},
+        },
+        "credit": {
+            "default_source": defaults["credit_source"],
+            "alignment": "month M's average enters on the first trading day of M+1",
+            "stats": credit_stats,
+            "n_thin_cells_at_defaults": (
+                int(table8["thin"].sum()) if table8 is not None else None
+            ),
+            "n_cells": (len(table8) - 1) if table8 is not None else None,
+        },
         "sample": {
             "first_return": daily.index[0].strftime("%Y-%m-%d"),
             "last_return": daily.index[-1].strftime("%Y-%m-%d"),

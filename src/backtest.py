@@ -46,8 +46,23 @@ class BacktestResult:
     settings: dict = field(default_factory=dict)
 
 
+#: The rule variants reported side by side (DECISIONS.md C7). ``base`` is the
+#: phase-1 rule; A is strictly more selective than it and B strictly less, so
+#: the pair brackets the original rather than tuning past it.
+RULE_VARIANTS = {
+    "base": "Down and turbulent",
+    "credit_and": "Down, turbulent and credit wide",
+    "credit_or": "Down, and turbulent or credit wide",
+}
+
+
 def rule_signal(
-    p_up: pd.Series, vol_pct: pd.Series, vol_threshold_pct: float
+    p_up: pd.Series,
+    vol_pct: pd.Series,
+    vol_threshold_pct: float,
+    credit_pct: pd.Series | None = None,
+    credit_threshold_pct: float | None = None,
+    variant: str = "base",
 ) -> pd.Series:
     """True = the rule wants to be out of equities, computable at that close.
 
@@ -55,10 +70,31 @@ def rule_signal(
     so it reads False (stay invested) rather than NaN. ``run_rule`` restricts
     the sample to post-burn-in days where the inputs do exist, so this only
     governs the very start of the series.
+
+    ``variant`` selects among :data:`RULE_VARIANTS`. The credit variants need
+    ``credit_pct`` and ``credit_threshold_pct``; a day with no credit reading
+    is treated as *not* wide, which keeps ``credit_and`` from going to cash on
+    missing data and keeps ``credit_or`` from inventing a trigger.
     """
+    if variant not in RULE_VARIANTS:
+        raise ValueError(
+            f"unknown rule variant {variant!r}; expected one of {sorted(RULE_VARIANTS)}"
+        )
     thr = float(vol_threshold_pct) / 100.0
     known = p_up.notna() & vol_pct.notna()
-    out = (p_up < 0.5) & (vol_pct >= thr) & known
+    down = (p_up < 0.5) & known
+    turbulent = (vol_pct >= thr) & known
+
+    if variant == "base":
+        out = down & turbulent
+    else:
+        if credit_pct is None or credit_threshold_pct is None:
+            raise ValueError(f"variant {variant!r} needs a credit series and threshold")
+        cthr = float(credit_threshold_pct) / 100.0
+        wide = (credit_pct.reindex(p_up.index) >= cthr).fillna(False).astype(bool)
+        out = (down & turbulent & wide) if variant == "credit_and" else (
+            down & (turbulent | wide)
+        )
     return out.astype(bool).rename("want_out")
 
 
@@ -70,6 +106,9 @@ def run_rule(
     vol_threshold_pct: float,
     cost_bps: float = 10.0,
     valid: pd.Series | None = None,
+    credit_pct: pd.Series | None = None,
+    credit_threshold_pct: float | None = None,
+    variant: str = "base",
 ) -> BacktestResult:
     """Run the rule and buy-and-hold side by side over the valid sample."""
     idx = close.dropna().index
@@ -81,7 +120,11 @@ def run_rule(
     cash = cash_ret.reindex(idx).fillna(0.0).rename("cash_ret")
 
     want_out = (
-        rule_signal(p_up, vol_pct, vol_threshold_pct)
+        rule_signal(
+            p_up, vol_pct, vol_threshold_pct,
+            credit_pct=credit_pct, credit_threshold_pct=credit_threshold_pct,
+            variant=variant,
+        )
         .reindex(idx, fill_value=False)
         .astype(bool)
     )
@@ -124,6 +167,9 @@ def run_rule(
             "execution_lag_days": EXECUTION_LAG_DAYS,
             "start": idx[0] if len(idx) else None,
             "end": idx[-1] if len(idx) else None,
+            "variant": variant,
+            "variant_label": RULE_VARIANTS[variant],
+            "credit_threshold_pct": credit_threshold_pct,
         },
     )
 
@@ -215,35 +261,56 @@ def robustness_grid(
     threshold_options: list[int],
     cost_bps: float = 10.0,
     valid: pd.Series | None = None,
+    credit_pct: pd.Series | None = None,
+    credit_threshold_options: list[int] | None = None,
+    variant: str = "base",
 ) -> pd.DataFrame:
     """Run the rule across the whole N x vol-threshold grid.
 
     Reported in full so the reader sees the surface rather than a cherry-picked
     point (CLAUDE.md §8).
+
+    For a credit variant, pass ``credit_pct`` and ``credit_threshold_options``
+    and the grid gains its third dimension: every (N, vol threshold, credit
+    threshold) combination is run and returned. Nothing selects a winner here —
+    that is the caller's problem, and the app shows the whole surface.
     """
+    credit_grid = (
+        [None] if variant == "base" else list(credit_threshold_options or [])
+    )
+    if variant != "base" and not credit_grid:
+        raise ValueError(f"variant {variant!r} needs credit_threshold_options")
+
     rows: list[dict] = []
     for label, n_days in memory_options.items():
         kal = filter_drift(returns, sigma, sigma_bar, n_days)
         for thr in threshold_options:
-            res = run_rule(
-                close, kal.p_up, vol_pct, cash_ret,
-                vol_threshold_pct=thr, cost_bps=cost_bps, valid=valid,
-            )
-            m = res.metrics.loc["Rule"]
-            bh = res.metrics.loc["Buy and hold"]
-            rows.append(
-                {
-                    "trend_memory": label,
-                    "trend_memory_days": n_days,
-                    "vol_threshold_pct": thr,
-                    "CAGR %": m["CAGR %"],
-                    "CAGR minus buy-and-hold (pp)": m["CAGR %"] - bh["CAGR %"],
-                    "Max drawdown %": m["Max drawdown %"],
-                    "Max drawdown saved (pp)": m["Max drawdown %"] - bh["Max drawdown %"],
-                    "Volatility % p.a.": m["Volatility % p.a."],
-                    "Worst 12-month return %": m["Worst 12-month return %"],
-                    "% time out of market": m["% time out of market"],
-                    "Switches": m["Switches"],
-                }
-            )
+            for cthr in credit_grid:
+                res = run_rule(
+                    close, kal.p_up, vol_pct, cash_ret,
+                    vol_threshold_pct=thr, cost_bps=cost_bps, valid=valid,
+                    credit_pct=credit_pct, credit_threshold_pct=cthr,
+                    variant=variant,
+                )
+                m = res.metrics.loc["Rule"]
+                bh = res.metrics.loc["Buy and hold"]
+                rows.append(
+                    {
+                        "trend_memory": label,
+                        "trend_memory_days": n_days,
+                        "vol_threshold_pct": thr,
+                        "credit_threshold_pct": cthr,
+                        "variant": variant,
+                        "CAGR %": m["CAGR %"],
+                        "CAGR minus buy-and-hold (pp)": m["CAGR %"] - bh["CAGR %"],
+                        "Max drawdown %": m["Max drawdown %"],
+                        "Max drawdown saved (pp)": (
+                            m["Max drawdown %"] - bh["Max drawdown %"]
+                        ),
+                        "Volatility % p.a.": m["Volatility % p.a."],
+                        "Worst 12-month return %": m["Worst 12-month return %"],
+                        "% time out of market": m["% time out of market"],
+                        "Switches": m["Switches"],
+                    }
+                )
     return pd.DataFrame(rows)

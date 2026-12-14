@@ -153,8 +153,24 @@ class BootstrapCI:
     level: float
 
 
-def _state_codes(state: pd.Series) -> np.ndarray:
-    codes = pd.Categorical(state, categories=STATE_ORDER).codes.astype("int64")
+def resolve_state_order(
+    state: pd.Series, state_order: list[str] | None = None
+) -> list[str]:
+    """The canonical row order for whichever state partition was passed.
+
+    Explicit argument wins; otherwise a categorical series carries its own
+    categories (so the eight-state dtype needs no special casing anywhere);
+    otherwise the four-state default.
+    """
+    if state_order is not None:
+        return list(state_order)
+    if isinstance(state.dtype, pd.CategoricalDtype):
+        return list(state.dtype.categories)
+    return list(STATE_ORDER)
+
+
+def _state_codes(state: pd.Series, order: list[str]) -> np.ndarray:
+    codes = pd.Categorical(state, categories=order).codes.astype("int64")
     return codes  # -1 where missing
 
 
@@ -168,11 +184,18 @@ def _group_stats(
     hits = np.bincount(c, weights=cr, minlength=n_states)
     with np.errstate(invalid="ignore", divide="ignore"):
         rates = np.where(counts > 0, hits / counts, np.nan)
+
+    # Per-state medians by sorting once and slicing, rather than taking one
+    # boolean mask over the whole array per state: with eight states and a
+    # thousand resamples the mask version dominates the bootstrap's runtime.
     medians = np.full(n_states, np.nan)
+    order = np.argsort(c, kind="stable")
+    c_sorted, rt_sorted = c[order], rt[order]
+    bounds = np.searchsorted(c_sorted, np.arange(n_states + 1), side="left")
     for g in range(n_states):
-        vals = rt[c == g]
-        if vals.size:
-            medians[g] = np.median(vals)
+        a, b = bounds[g], bounds[g + 1]
+        if b > a:
+            medians[g] = np.median(rt_sorted[a:b])
     base_rate = float(cr.mean()) if cr.size else np.nan
     base_median = float(np.median(rt)) if rt.size else np.nan
     return rates, medians, base_rate, base_median
@@ -184,6 +207,7 @@ def bootstrap_cis(
     n_boot: int | None = None,
     seed: int | None = None,
     level: float | None = None,
+    state_order: list[str] | None = None,
 ) -> tuple[BootstrapCI, BootstrapCI]:
     """Block-bootstrap intervals for the crash rate and the median forward return.
 
@@ -200,12 +224,13 @@ def bootstrap_cis(
     level = float(cfg["ci"] if level is None else level)
     mean_block = max(int(outcomes.horizon_days), int(cfg["min_mean_block"]))
 
+    order = resolve_state_order(state, state_order)
     ok = outcomes.valid & state.notna()
-    codes_all = _state_codes(state[ok])
+    codes_all = _state_codes(state[ok], order)
     crash_all = outcomes.crash[ok].to_numpy(dtype="float64")
     ret_all = outcomes.fwd_log_ret[ok].to_numpy(dtype="float64")
     n = len(codes_all)
-    n_states = len(STATE_ORDER)
+    n_states = len(order)
 
     rates = np.full((n_boot, n_states), np.nan)
     medians = np.full((n_boot, n_states), np.nan)
@@ -227,7 +252,7 @@ def bootstrap_cis(
     def summarize(per_state: np.ndarray, base: np.ndarray) -> BootstrapCI:
         lower: dict[str, float] = {}
         upper: dict[str, float] = {}
-        for g, name in enumerate(STATE_ORDER):
+        for g, name in enumerate(order):
             col = per_state[:, g]
             col = col[np.isfinite(col)]
             if col.size:
@@ -255,6 +280,7 @@ def outcome_table(
     outcomes: ForwardOutcomes,
     with_ci: bool = True,
     n_boot: int | None = None,
+    state_order: list[str] | None = None,
 ) -> pd.DataFrame:
     """One row per state plus an unconditional base row.
 
@@ -267,7 +293,13 @@ def outcome_table(
     ``dd_*`` are drawdown *depths* as positive percentages, so a larger number
     is worse. ``thin`` marks cells resting on fewer distinct crash episodes
     than ``report.min_episodes_flag``.
+
+    Works over any state partition: pass the eight-state series (or an explicit
+    ``state_order``) and the rows follow it. With eight states most cells rest
+    on very few episodes, which is exactly what ``n_episodes`` and ``thin`` are
+    there to make visible (DECISIONS.md C5).
     """
+    order = resolve_state_order(state, state_order)
     ok = outcomes.valid & state.notna()
     st = state[ok]
     ret = outcomes.fwd_log_ret[ok]
@@ -299,12 +331,14 @@ def outcome_table(
             "thin": n_eps < min_eps,
         }
 
-    rows = [row(st == name, name) for name in STATE_ORDER]
+    rows = [row(st == name, name) for name in order]
     rows.append(row(pd.Series(True, index=st.index), BASE_ROW))
     table = pd.DataFrame(rows)
 
     if with_ci:
-        rate_ci, med_ci = bootstrap_cis(state, outcomes, n_boot=n_boot)
+        rate_ci, med_ci = bootstrap_cis(
+            state, outcomes, n_boot=n_boot, state_order=order
+        )
         table["crash_rate_lo"] = table["state"].map(rate_ci.lower)
         table["crash_rate_hi"] = table["state"].map(rate_ci.upper)
         table["ret_median_lo_pct"] = table["state"].map(

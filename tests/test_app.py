@@ -14,6 +14,7 @@ import time
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from src import backtest as B
 from src import config as C
 
 PAGES = [
@@ -70,6 +71,56 @@ def test_every_control_value_renders():
     for label in C.control("vol_source")["options"]:
         at.sidebar.radio("vol_source_label").set_value(label).run()
         assert not at.exception, f"vol source {label}: {at.exception}"
+
+    for value in C.control("credit_threshold_pct")["options"]:
+        at.sidebar.select_slider("credit_threshold_pct").set_value(value).run()
+        assert not at.exception, f"credit threshold {value}: {at.exception}"
+
+    for label in C.control("credit_source")["options"]:
+        at.sidebar.radio("credit_source_label").set_value(label).run()
+        assert not at.exception, f"credit source {label}: {at.exception}"
+
+    for label in C.control("credit_percentile_window")["options"]:
+        at.sidebar.radio("credit_window_label").set_value(label).run()
+        assert not at.exception, f"credit window {label}: {at.exception}"
+
+    for value in (False, True):
+        at.sidebar.checkbox("credit_axis").set_value(value).run()
+        assert not at.exception, f"credit axis {value}: {at.exception}"
+
+
+def test_credit_axis_toggle_adds_and_removes_the_eight_state_table():
+    """The axis switch has to actually change what the page reports."""
+    at = _run("pages/2_What_followed.py")
+
+    at.sidebar.checkbox("credit_axis").set_value(False).run()
+    assert not at.exception
+    off = [d.value.shape[0] for d in at.dataframe]
+    assert not any("5b" in m.value for m in at.markdown)
+
+    at.sidebar.checkbox("credit_axis").set_value(True).run()
+    assert not at.exception
+    on = [d.value.shape[0] for d in at.dataframe]
+    assert any("5b" in m.value for m in at.markdown)
+    assert 9 in on, f"expected an eight-state table plus base row, got {on}"
+    assert 9 not in off, f"eight-state table rendered with the axis off: {off}"
+
+
+def test_credit_rule_variants_are_all_reported():
+    """§8: the bracketing variants are shown together, never one alone."""
+    at = _run("pages/3_Rule_test.py")
+    at.sidebar.checkbox("credit_axis").set_value(True).run()
+    assert not at.exception
+    labels = {
+        row
+        for d in at.dataframe
+        if "Rule" in d.value.columns
+        for row in d.value["Rule"]
+    }
+    for expected in B.RULE_VARIANTS.values():
+        assert any(expected in row for row in labels), (
+            f"variant {expected!r} missing from the rule page: {labels}"
+        )
 
 
 def test_horizon_and_crash_controls_change_the_table():

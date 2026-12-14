@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pandas as pd
 import streamlit as st
 
 from src import appdata as A
@@ -20,6 +21,9 @@ core = A.compute_core(
     controls.vol_source, controls.trend_memory_days, controls.vol_threshold_pct
 )
 frame = core.frame
+credit = A.compute_credit(*controls.credit_args)
+if credit.available:
+    frame = frame.join(credit.frame)
 
 st.title("Explorer")
 st.caption(
@@ -48,9 +52,18 @@ spans = [
     if b >= view.index[0] and a <= view.index[-1]
 ] if frame["usrec"].any() else []
 
+credit_spans = (
+    [
+        (a, b) for a, b in P.leg_spans(credit.frame["credit_leg"].where(core.valid))
+        if b >= view.index[0] and a <= view.index[-1]
+    ]
+    if credit.available and controls.credit_axis
+    else []
+)
+
 st.plotly_chart(
     P.overview_chart(
-        view, recessions=spans,
+        view, recessions=spans, credit_spans=credit_spans,
         burn_in_end=core.burn_in_end if core.burn_in_end >= view.index[0] else None,
     ),
     width="stretch",
@@ -130,6 +143,44 @@ ui.how_to_read(
     "whipsaws more; that trade-off is the point of the control.",
 )
 
+# ------------------------------------------------------ panel 3b: credit
+if credit.available:
+    st.markdown("## 3b · Credit: what lenders are charging for risk")
+    overlay = None
+    if controls.credit_source == "baa_aaa_m":
+        daily_alt = A.compute_credit("baa_aaa_d", controls.credit_percentile_window,
+                                     controls.credit_threshold_pct)
+        if daily_alt.available:
+            overlay = daily_alt.frame["spread"].loc[view.index[0]: view.index[-1]]
+    st.plotly_chart(
+        P.credit_chart(
+            credit.frame.loc[view.index[0]: view.index[-1]],
+            controls.credit_threshold_pct,
+            burn_in_end=core.burn_in_end if core.burn_in_end >= view.index[0] else None,
+            overlay=overlay,
+            recessions=spans,
+        ),
+        width="stretch",
+        config={"displaylogo": False},
+    )
+    st.caption(f"Source: {credit.source_label}.")
+    ui.how_to_read(
+        "The top panel is the spread between Baa (the lowest investment-grade "
+        "rung) and Aaa corporate yields — the extra yield lenders demand for "
+        "credit risk alone, since both legs are corporate bonds and the "
+        "Treasury component cancels. The bottom panel ranks it against its own "
+        "past, exactly as the volatility panel does, and the dashed line is "
+        "your wide/tight cut. The dotted line, from 1986, is the true daily "
+        "spread: where it parts company with the solid line you are seeing the "
+        "cost of the monthly series' publication lag.",
+        "A timely signal. The monthly figure is an average of its month and "
+        "cannot be known until that month ends, so the filter holds a figure a "
+        "median of 15 days old. In March 2020 the daily spread more than "
+        "doubled, but March's average only reached the filter on 1 April — "
+        "after the 23 March bottom. The spread also says nothing about who is "
+        "borrowing, or why.",
+    )
+
 # ------------------------------------------------------------ panel 4
 st.markdown("## 4 · The state map")
 left, right = st.columns([3, 2])
@@ -158,6 +209,33 @@ with right:
         ),
         width="stretch",
         config={"displaylogo": False},
+    )
+
+if credit.available and controls.credit_axis:
+    st.plotly_chart(
+        P.state_map_by_credit(
+            view["vol_pct"], view["p_up"],
+            credit.frame["credit_leg"].reindex(view.index),
+            controls.vol_threshold_pct,
+            current=(latest, float(frame.loc[latest, "vol_pct"]),
+                     float(frame.loc[latest, "p_up"]),
+                     str(credit.frame.loc[latest, "credit_leg"]))
+            if latest in view.index
+            and pd.notna(credit.frame.loc[latest, "credit_leg"]) else None,
+            valid=core.valid,
+            title="The same map, split by credit",
+        ),
+        width="stretch",
+        config={"displaylogo": False},
+    )
+    ui.how_to_read(
+        "The same plane as above, separated into the days credit called tight "
+        "and the days it called wide. Each panel is shaded by its share of its "
+        "own days, so you can see where the mass sits inside each; the counts "
+        "in the titles carry how unequal the two populations are.",
+        "Equal evidence on both sides. Credit-wide days are a small minority of "
+        "the sample and they are not spread evenly through history — whole "
+        "decades contain none at all.",
     )
 
 ui.how_to_read(

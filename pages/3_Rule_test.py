@@ -7,6 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from src import appdata as A
+from src import backtest as B
 from src import config as C
 from src import plots as P
 from src import ui
@@ -88,6 +89,61 @@ st.caption(
     "re-entry (money lost if negative)."
 )
 
+# ------------------------------------------------- credit-gated variants
+credit = A.compute_credit(*controls.credit_args)
+if controls.credit_axis and credit.available:
+    st.markdown("### Does adding credit to the rule help?")
+    st.markdown(
+        f"""
+Two variants, reported together because each brackets the rule above rather
+than replacing it. **A** demands all three conditions, so it trades strictly
+less than the base rule; **B** accepts either turbulence or wide credit, so it
+trades strictly more. Credit is wide above the
+{controls.credit_threshold_pct}th percentile, the same control the state map uses.
+"""
+    )
+    variant_rows = []
+    for variant, label in B.RULE_VARIANTS.items():
+        res = A.compute_backtest(
+            controls.vol_source, controls.trend_memory_days,
+            controls.vol_threshold_pct, controls.cost_bps,
+            variant=variant, credit_source=controls.credit_source,
+            credit_percentile_window=controls.credit_percentile_window,
+            credit_threshold_pct=controls.credit_threshold_pct,
+        )
+        m = res.metrics.loc["Rule"]
+        bh = res.metrics.loc["Buy and hold"]
+        variant_rows.append({
+            "Rule": label + ("  (the rule above)" if variant == "base" else ""),
+            "CAGR": f"{m['CAGR %']:+.2f}%",
+            "vs buy-and-hold": f"{m['CAGR %'] - bh['CAGR %']:+.2f} pp",
+            "Max drawdown": f"{m['Max drawdown %']:.1f}%",
+            # Same convention as the robustness grid: rule minus buy-and-hold,
+            # so a positive number means the rule's worst fall was shallower.
+            "Drawdown saved": f"{m['Max drawdown %'] - bh['Max drawdown %']:+.1f} pp",
+            "Worst 12m": f"{m['Worst 12-month return %']:.1f}%",
+            "% out": f"{m['% time out of market']:.1f}%",
+            "Switches": f"{m['Switches']:,.0f}",
+        })
+    variant_rows.append({
+        "Rule": "Buy and hold",
+        "CAGR": f"{bh['CAGR %']:+.2f}%", "vs buy-and-hold": "—",
+        "Max drawdown": f"{bh['Max drawdown %']:.1f}%", "Drawdown saved": "—",
+        "Worst 12m": f"{bh['Worst 12-month return %']:.1f}%",
+        "% out": "0.0%", "Switches": "0",
+    })
+    st.dataframe(pd.DataFrame(variant_rows), hide_index=True, width="stretch")
+    ui.how_to_read(
+        "Each row is the same accounting as the table above, run with a "
+        "different exit condition. Compare the drawdown saved against the "
+        "compound return given up, and look at how much the switch count moves: "
+        "a rule that trades more has more chances to be whipsawed.",
+        "Evidence that any of these is the right rule. All three were written "
+        "after seeing this history, all are tested on it, and the differences "
+        "between them rest on the same dozen drawdowns. The grid below is the "
+        "honest view of how much the choice of thresholds matters.",
+    )
+
 st.plotly_chart(
     P.equity_chart(bt.strat_equity, bt.bh_equity, bt.strat_drawdown, bt.bh_drawdown),
     width="stretch",
@@ -165,8 +221,25 @@ if tr is not None:
 
 # ----------------------------------------------------- robustness grid
 st.markdown("## The whole grid, not the best cell")
-grid = A.compute_robustness_grid(controls.vol_source, controls.cost_bps)
 memory_order = list(C.control("trend_memory")["options"].keys())
+
+grid_variant = "base"
+if controls.credit_axis and credit.available:
+    grid_variant_label = st.radio(
+        "Rule",
+        options=list(B.RULE_VARIANTS.values()),
+        horizontal=True,
+        help="The credit variants add the credit threshold as a third grid "
+             "dimension; every credit threshold is shown as its own panel.",
+    )
+    grid_variant = next(
+        k for k, v in B.RULE_VARIANTS.items() if v == grid_variant_label
+    )
+grid = A.compute_robustness_grid(
+    controls.vol_source, controls.cost_bps, variant=grid_variant,
+    credit_source=controls.credit_source,
+    credit_percentile_window=controls.credit_percentile_window,
+)
 
 metric_choice = st.radio(
     "Metric",
@@ -178,15 +251,30 @@ metric_choice = st.radio(
     ],
     horizontal=True,
 )
-st.plotly_chart(
-    P.robustness_heatmap(
-        grid, metric_choice, memory_order,
-        diverging=metric_choice.endswith("(pp)"),
-        title=f"{metric_choice}, across every trend memory and volatility threshold",
-    ),
-    width="stretch",
-    config={"displaylogo": False},
-)
+if grid_variant == "base":
+    st.plotly_chart(
+        P.robustness_heatmap(
+            grid, metric_choice, memory_order,
+            diverging=metric_choice.endswith("(pp)"),
+            title=f"{metric_choice}, across every trend memory and volatility threshold",
+        ),
+        width="stretch",
+        config={"displaylogo": False},
+    )
+else:
+    # One panel per credit threshold: the third dimension is shown in full,
+    # never collapsed to the reader's current setting (CLAUDE.md §8).
+    for cthr in sorted(grid["credit_threshold_pct"].dropna().unique()):
+        st.plotly_chart(
+            P.robustness_heatmap(
+                grid[grid["credit_threshold_pct"] == cthr],
+                metric_choice, memory_order,
+                diverging=metric_choice.endswith("(pp)"),
+                title=f"{metric_choice} — credit wide above the {cthr:.0f}th percentile",
+            ),
+            width="stretch",
+            config={"displaylogo": False},
+        )
 
 beat = int((grid["CAGR minus buy-and-hold (pp)"] > 0).sum())
 saved = int((grid["Max drawdown saved (pp)"] > 0).sum())

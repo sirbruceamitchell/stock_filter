@@ -29,7 +29,7 @@ from . import states as S
 
 # Columns stored as float32 to keep the committed Parquet small; promoted back
 # to float64 before any recursion runs on them.
-_PROMOTE_PREFIXES = ("sigma_", "volpct_", "sbar_", "p_high_vol")
+_PROMOTE_PREFIXES = ("sigma_", "volpct_", "sbar_", "p_high_vol", "credit_")
 
 
 @st.cache_data(show_spinner=False)
@@ -139,6 +139,99 @@ def compute_core(
     )
 
 
+@dataclass
+class Credit:
+    """The credit axis for one (source, window, threshold) combination."""
+
+    frame: pd.DataFrame      # spread, credit_pct, credit_leg
+    source: str
+    source_label: str
+    window: int
+    threshold_pct: float
+
+    @property
+    def available(self) -> bool:
+        return bool(self.frame["spread"].notna().any())
+
+
+@st.cache_data(show_spinner=False)
+def compute_credit(
+    credit_source: str, credit_percentile_window: int, credit_threshold_pct: float
+) -> Credit:
+    """Credit spread, trailing percentile and tight/wide leg.
+
+    Kept separate from :func:`compute_core` because the credit axis does not
+    depend on any volatility or trend control: changing N must not invalidate
+    it. The aligned spread comes from the pipeline (the app cannot reach
+    ``data/raw``); the percentile and the leg are recomputed here because both
+    depend on controls.
+    """
+    daily = load_daily()
+    col = f"credit_{credit_source}"
+    if col not in daily:
+        empty = pd.DataFrame(
+            {"spread": np.nan, "credit_pct": np.nan, "credit_leg": None},
+            index=daily.index,
+        )
+        return Credit(empty, credit_source, "unavailable",
+                      int(credit_percentile_window), float(credit_threshold_pct))
+
+    spread = daily[col]
+    pct = S.credit_percentile(spread, window=int(credit_percentile_window))
+    leg = S.credit_leg(pct, credit_threshold_pct)
+    label = (load_manifest().get("sources") or {}).get(col, credit_source)
+    frame = pd.DataFrame({"spread": spread, "credit_pct": pct, "credit_leg": leg})
+    return Credit(frame, credit_source, label,
+                  int(credit_percentile_window), float(credit_threshold_pct))
+
+
+@st.cache_data(show_spinner=False)
+def compute_state8(
+    vol_source: str,
+    trend_memory_days: int,
+    vol_threshold_pct: float,
+    credit_source: str,
+    credit_percentile_window: int,
+    credit_threshold_pct: float,
+) -> pd.Series:
+    """The eight-state label (trend x volatility x credit)."""
+    core = compute_core(vol_source, trend_memory_days, vol_threshold_pct)
+    credit = compute_credit(
+        credit_source, credit_percentile_window, credit_threshold_pct
+    )
+    return S.classify8(
+        core.frame["p_up"], core.frame["vol_pct"], credit.frame["credit_pct"],
+        vol_threshold_pct, credit_threshold_pct, valid=core.valid,
+    )
+
+
+@st.cache_data(show_spinner=False)
+def compute_outcome_table8(
+    vol_source: str,
+    trend_memory_days: int,
+    vol_threshold_pct: float,
+    credit_source: str,
+    credit_percentile_window: int,
+    credit_threshold_pct: float,
+    horizon_days: int,
+    crash_threshold_pct: float,
+    n_boot: int | None = None,
+) -> pd.DataFrame:
+    """Panel 5's table over the eight states, with the same intervals.
+
+    Most cells here rest on very few distinct crash episodes; ``n_episodes``
+    and ``thin`` carry that, and the page renders the flag in the cell
+    (DECISIONS.md C5).
+    """
+    core = compute_core(vol_source, trend_memory_days, vol_threshold_pct)
+    state8 = compute_state8(
+        vol_source, trend_memory_days, vol_threshold_pct,
+        credit_source, credit_percentile_window, credit_threshold_pct,
+    )
+    out = O.forward_outcomes(core.frame["close"], int(horizon_days), crash_threshold_pct)
+    return O.outcome_table(state8, out, with_ci=True, n_boot=n_boot)
+
+
 @st.cache_data(show_spinner=False)
 def compute_outcome_table(
     vol_source: str,
@@ -216,12 +309,24 @@ def compute_backtest(
     trend_memory_days: int,
     vol_threshold_pct: float,
     cost_bps: float,
+    variant: str = "base",
+    credit_source: str | None = None,
+    credit_percentile_window: int = 0,
+    credit_threshold_pct: float | None = None,
 ) -> Backtest:
     core = compute_core(vol_source, trend_memory_days, vol_threshold_pct)
     f = core.frame
+    credit_pct = None
+    if variant != "base":
+        credit = compute_credit(
+            credit_source, credit_percentile_window, credit_threshold_pct
+        )
+        credit_pct = credit.frame["credit_pct"]
     res = B.run_rule(
         f["close"], f["p_up"], f["vol_pct"], f["cash_ret"],
         vol_threshold_pct=vol_threshold_pct, cost_bps=cost_bps, valid=core.valid,
+        credit_pct=credit_pct, credit_threshold_pct=credit_threshold_pct,
+        variant=variant,
     )
     return Backtest(
         metrics=res.metrics, switches=res.switches,
@@ -232,16 +337,34 @@ def compute_backtest(
 
 
 @st.cache_data(show_spinner=False)
-def compute_robustness_grid(vol_source: str, cost_bps: float) -> pd.DataFrame:
-    """The rule across the whole N x threshold grid (CLAUDE.md §8)."""
+def compute_robustness_grid(
+    vol_source: str,
+    cost_bps: float,
+    variant: str = "base",
+    credit_source: str | None = None,
+    credit_percentile_window: int = 0,
+) -> pd.DataFrame:
+    """The rule across the whole grid (CLAUDE.md §8).
+
+    For a credit variant the grid gains the credit threshold as a third
+    dimension, so the surface shown is the whole thing, not a slice.
+    """
     daily = load_daily()
     sig_col, pct_col, sbar_col = C.VOL_SOURCE_COLUMNS[vol_source]
+    credit_pct = None
+    credit_thresholds = None
+    if variant != "base":
+        credit = compute_credit(credit_source, credit_percentile_window, 80)
+        credit_pct = credit.frame["credit_pct"]
+        credit_thresholds = list(C.control("credit_threshold_pct")["options"])
     return B.robustness_grid(
         daily["close"], daily["ret"], daily[sig_col], daily[sbar_col],
         daily[pct_col], daily["cash_ret"],
         memory_options=C.control("trend_memory")["options"],
         threshold_options=list(C.control("vol_threshold_pct")["options"]),
         cost_bps=cost_bps, valid=~daily["is_burnin"],
+        credit_pct=credit_pct, credit_threshold_options=credit_thresholds,
+        variant=variant,
     )
 
 

@@ -85,7 +85,7 @@ from `src/`, so there is one implementation of every computation.
 
 ## The validation suite
 
-`make test` runs 378 checks in about 70 seconds; `make test-all` adds four slow
+`make test` runs 455 checks in about two minutes; `make test-all` adds four slow
 ones that redo the walk-forward GARCH refits over the full history.
 
 | File | What it pins down |
@@ -97,6 +97,7 @@ ones that redo the walk-forward GARCH refits over the full history.
 | `test_known_history.py` | 1987/2008/2020 volatility spikes, the major drawdowns and their depths, Markov regimes in 2008 and in the quiet mid-1990s. |
 | `test_base_rate.py` | The share-weighted conditional crash rates equal the unconditional rate, for every combination of the controls. |
 | `test_app.py` | Every page loads, every control steps through all its values, re-renders stay inside the time budget. |
+| `test_credit.py` | The credit axis: the monthly spread's publication lag (what the filter knew on a given day, and truncation invariance), the eight-state partition and its base-rate identity, and that the credit-gated rule variants bracket the base rule by construction. |
 
 ## Deploying
 
@@ -137,27 +138,24 @@ Things worth knowing before sending the link:
   `statsmodels`, `yfinance`, `xlrd`, `pytest`). The app imports none of them at
   run time, so they only cost build minutes; trimming them is optional.
 
-## Current data caveats
+## Data notes
 
-Two series could not be downloaded when this build was made, because FRED
-rate-limited and then blocked the build machine's IP. Both have documented
-fallbacks, both are recorded in `data/processed/manifest.json`, and both are
-surfaced in the app:
+All specified series, FRED included, are cached and in use as of 2026-12-13.
+Earlier builds fell back to Yahoo `^IRX` for cash and to hardcoded NBER dates
+for recession shading, on the belief that FRED had blocked the build machine's
+IP. It had not — the cause was the custom `User-Agent` the fetchers sent:
 
-- **Cash return** uses Yahoo `^IRX` (13-week bill, 1960+) with zero before,
-  instead of FRED `DTB3`/`TB3MS` (1934+). This understates what cash earned in
-  1934-1959 and therefore understates the rule's return in the backtest.
-- **Recession shading** uses the NBER's published peak/trough dates hardcoded in
-  `src/data.py` instead of FRED `USREC`. Same information, primary source.
+> FRED's edge serves requests carrying a recognised client UA (`curl/8.x`,
+> `python-requests/2.x`) in about 10 s per series, and tarpits unknown ones —
+> no bytes, then a timeout on HTTP/1.1 and an `INTERNAL_ERROR` stream reset on
+> HTTP/2. A spoofed browser UA is refused as well, so the fix is to send no UA
+> override at all and let each transport use its own default. See
+> `DECISIONS.md` D8.
 
-To replace both with the specified series once FRED is reachable:
-
-```bash
-bash scripts/fetch_fred_patient.sh    # or: make data
-make model
-```
-
-The warnings disappear from the manifest and the app automatically.
+Both fallbacks remain wired as insurance; if either is ever used again the
+manifest records it and the app shows a banner. If FRED does go quiet, check
+first whether anything has reintroduced a `User-Agent` header before concluding
+it is a block — and `bash scripts/fetch_fred_patient.sh` is the slow retry path.
 
 ## Enabling panel 8 ("Your decisions on the map")
 
@@ -186,3 +184,28 @@ equations, the sources, every modelling choice and the limitations.
 
 `DECISIONS.md` logs every nontrivial choice made while building this, including
 the ones that turned out to be wrong.
+
+### The credit axis (phase 2)
+
+Credit is a third state axis, on by default, so the four states become eight:
+each trend × volatility state split by whether the **Baa−Aaa** spread is wide or
+tight against its own past. It adds a panel on the Explorer, a split outcome
+table on **What followed**, two credit-gated rule variants on **Rule test**, and
+its own section in **Findings** and **Methods**.
+
+Two things to know before reading it:
+
+- **Eight cells over about a dozen drawdowns is thin**, and the app says so in
+  place: six of eight cells fall below the episode floor at the defaults, and
+  two contain no crash episode at all. Those print "no episodes" rather than a
+  0.0% that could be mistaken for safety.
+- **The default spread is a monthly average and arrives late.** Moody's monthly
+  figure is the average of the month it is stamped on, so it reaches the filter
+  only once that month ends — a median of 15 days stale. The credit leg
+  therefore called March 2020 *tight* all the way down. The Explorer draws the
+  unlagged daily spread over it from 1986 so the cost is visible.
+
+The sidebar's **Credit axis** expander switches the axis off (back to four
+states), changes the spread, moves the wide/tight threshold, and swaps the
+percentile reference window between the declared expanding default and a 10-year
+rolling alternative — see `DECISIONS.md` C8 for why that alternative exists.

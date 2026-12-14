@@ -28,6 +28,8 @@ SP500TR_PARQUET = DATA_PROCESSED / "sp500tr.parquet"
 SHILLER_PARQUET = DATA_PROCESSED / "shiller.parquet"
 STOCKS_PARQUET = DATA_PROCESSED / "stocks.parquet"
 REFERENCE_PARQUET = DATA_PROCESSED / "reference_default.parquet"
+REFERENCE_TABLE_PARQUET = DATA_PROCESSED / "reference_outcome_table.parquet"
+REFERENCE_TABLE8_PARQUET = DATA_PROCESSED / "reference_outcome_table8.parquet"
 MANIFEST_PATH = DATA_PROCESSED / "manifest.json"
 
 TRADING_DAYS_PER_YEAR = 252
@@ -62,6 +64,12 @@ def default_controls() -> dict[str, Any]:
         "crash_threshold_pct": c["crash_threshold_pct"]["default"],
         "vol_source": c["vol_source"]["options"][c["vol_source"]["default"]],
         "cost_bps": c["cost_bps"]["default"],
+        "credit_threshold_pct": c["credit_threshold_pct"]["default"],
+        "credit_source": c["credit_source"]["options"][c["credit_source"]["default"]],
+        "credit_axis": bool(c["credit_axis"]["default"]),
+        "credit_percentile_window": c["credit_percentile_window"]["options"][
+            c["credit_percentile_window"]["default"]
+        ],
     }
 
 
@@ -99,6 +107,68 @@ STATE_LABELS = {
     "turbulent-down": "Turbulent · trend down",
 }
 
+# The credit axis (phase 2, DECISIONS.md C5-C6). "Tight" and "wide" are the
+# credit analyst's words and cannot be confused with calm/turbulent.
+CREDIT_LEGS = ["tight", "wide"]
+CREDIT_LEG_LABELS = {"tight": "credit tight", "wide": "credit wide"}
+
+# Eight states: each trend x volatility state split by credit, so the credit
+# contrast sits adjacent in every table and the four-state reading survives.
+STATE8_ORDER = [
+    f"{state}-{leg}" for state in STATE_ORDER for leg in CREDIT_LEGS
+]
+STATE8_LABELS = {
+    f"{state}-{leg}": f"{STATE_LABELS[state]} · {CREDIT_LEG_LABELS[leg]}"
+    for state in STATE_ORDER
+    for leg in CREDIT_LEGS
+}
+
+
+def split_state8(name: str) -> tuple[str, str]:
+    """``"calm-up-wide"`` -> ``("calm-up", "wide")``."""
+    base, _, leg = name.rpartition("-")
+    if leg not in CREDIT_LEGS or base not in STATE_ORDER:
+        raise ValueError(f"not an eight-state name: {name!r}")
+    return base, leg
+
+
+def state_order(credit_axis: bool) -> list[str]:
+    """The canonical state order for the active axis count."""
+    return list(STATE8_ORDER if credit_axis else STATE_ORDER)
+
+
+def state_color(name: str) -> str:
+    """Hue for a four- or eight-state name.
+
+    An eight-state cell keeps the hue of its trend x volatility parent: credit
+    is carried by texture and by text, never by four additional hues, because
+    eight categorical hues cannot be told apart reliably.
+    """
+    if name in STATE_COLORS:
+        return STATE_COLORS[name]
+    base, _ = split_state8(name)
+    return STATE_COLORS[base]
+
+
+def state_label(name: str) -> str:
+    """Display label for a four- or eight-state name.
+
+    Falls back to the name itself rather than raising: callers also pass the
+    outcome tables' ``"all days"`` base row through here, and a label helper
+    must never be the thing that takes a page down.
+    """
+    if name in STATE_LABELS:
+        return STATE_LABELS[name]
+    return STATE8_LABELS.get(name, name)
+
+
+def is_credit_wide(name: str) -> bool:
+    """True for an eight-state name on the wide leg; False for anything else."""
+    try:
+        return split_state8(name)[1] == "wide"
+    except ValueError:
+        return False
+
 # Chart surface and ink. The app pins Streamlit's light theme, so the charts
 # commit to a single light look rather than carrying two half-tuned ones.
 SURFACE = "#ffffff"
@@ -111,6 +181,14 @@ GRID = "#e5e7eb"
 SERIES_PRIMARY = "#111827"
 SERIES_SECONDARY = "#6b7280"
 RECESSION_FILL = "#d8d5d0"
+
+# Credit-wide spans render as a band, the way recession bars already do, so the
+# credit axis costs exactly one hue instead of doubling the state palette to
+# eight: "tight" is the absence of the band. Validated pairwise against all four
+# state hues and the recession fill — worst CVD separation ΔE 9.3 (deutan, vs
+# the blue), normal-vision floor 18.4, chroma and 3:1 contrast pass. Credit also
+# travels as text in every legend, table row and hover label.
+CREDIT_WIDE_FILL = "#7a2e8a"
 
 # Sequential ramp (magnitude), single hue, lightness monotone.
 SEQ_RED = ["#fbf0ee", "#f3d7d1", "#e7b3a9", "#d78b7e", "#c2604f", "#a5342a"]

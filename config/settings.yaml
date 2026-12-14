@@ -15,6 +15,36 @@ controls:
     options: [50, 70, 80, 90]
     default: 80
 
+  # Trailing percentile of the credit spread above which credit is called
+  # "wide". Same ladder and same default as the volatility axis, declared in
+  # advance (2026-12-13) before any credit-conditioned outcome was computed.
+  credit_threshold_pct:
+    options: [50, 70, 80, 90]
+    default: 80
+
+  # Which spread drives the credit axis. The default is the only one that
+  # reaches 1929-32; the daily pair starts in 1986. See DECISIONS.md C1-C4.
+  credit_source:
+    options:
+      "Baa-Aaa (monthly, 1919+)": baa_aaa_m
+      "Baa-Aaa (daily, 1986+)": baa_aaa_d
+      "Baa-10y (daily, 1986+)": baa_10y_d
+    default: "Baa-Aaa (monthly, 1919+)"
+
+  # Reference window for the credit trailing percentile, in trading days.
+  # 0 = expanding (the C3 default). The 10-year option exists because expanding
+  # ranks this series against the vanished 1931-33 regime; see DECISIONS.md C8.
+  # Both are causal and both are reported.
+  credit_percentile_window:
+    options:
+      "Expanding (declared default)": 0
+      "10 years (2,520 days)": 2520
+    default: "Expanding (declared default)"
+
+  # Whether credit is a third state axis (8 states) or off (4 states).
+  credit_axis:
+    default: true
+
   # Forward horizon h, in trading days, keyed by label.
   horizon:
     options: {"1 month": 21, "3 months": 63, "6 months": 126, "12 months": 252}
@@ -75,4 +105,12 @@ data:
     # 13-week T-bill rate: the fallback cash series used only when FRED's
     # DTB3/TB3MS are not cached. See src/data.cash_daily_return.
     tbill_fallback: "^IRX"
-  fred: ["DTB3", "TB3MS", "USREC", "BAA", "AAA"]
+  fred: ["DTB3", "TB3MS", "USREC", "BAA", "AAA", "DBAA", "DAAA", "DGS10"]
+  credit:
+    # Moody's monthly yields are AVERAGES of that month's daily observations,
+    # stamped to the 1st: verified against DBAA/DAAA over 491 overlapping
+    # months, max deviation 0.013pp. The average for month M is therefore not
+    # knowable until M ends, so it is published to the filter on the first
+    # trading day of M+1 and held until the next one arrives. Non-negotiable:
+    # a naive merge would make credit look prescient in Oct 1929 and Oct 2008.
+    monthly_available_from: "next-month-start"

@@ -24,7 +24,11 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from .config import (
+    CREDIT_WIDE_FILL,
     DIVERGING,
+    is_credit_wide,
+    state_color,
+    state_label,
     GRID,
     INK,
     INK_MUTED,
@@ -157,6 +161,109 @@ def _recession_shapes(spans: list[tuple[pd.Timestamp, pd.Timestamp]]) -> list[di
     ]
 
 
+def leg_spans(leg: pd.Series, value: str = "wide") -> list[tuple[pd.Timestamp, pd.Timestamp]]:
+    """Contiguous date ranges over which ``leg`` equals ``value``.
+
+    Used to draw credit-wide stretches as bands, the same way recessions are
+    drawn. That is what keeps the credit axis to one extra hue instead of
+    doubling the state palette: "tight" is simply the absence of a band.
+    """
+    mask = (leg == value).fillna(False).to_numpy()
+    if not mask.any():
+        return []
+    idx = leg.index
+    starts = np.flatnonzero(mask & ~np.r_[False, mask[:-1]])
+    ends = np.flatnonzero(mask & ~np.r_[mask[1:], False])
+    return [(idx[a], idx[b]) for a, b in zip(starts, ends)]
+
+
+def _credit_shapes(spans: list[tuple[pd.Timestamp, pd.Timestamp]]) -> list[dict]:
+    return [
+        dict(
+            type="rect", xref="x", yref="paper", x0=a, x1=b, y0=0, y1=1,
+            fillcolor=CREDIT_WIDE_FILL, opacity=0.16, line_width=0, layer="below",
+        )
+        for a, b in spans
+    ]
+
+
+# --------------------------------------------------------------------------
+# panel 2b: credit (phase 2)
+# --------------------------------------------------------------------------
+
+def credit_chart(
+    frame: pd.DataFrame,
+    credit_threshold_pct: float,
+    burn_in_end: pd.Timestamp | None = None,
+    overlay: pd.Series | None = None,
+    overlay_label: str = "True daily Baa-Aaa (1986+)",
+    recessions: list[tuple[pd.Timestamp, pd.Timestamp]] | None = None,
+    title: str | None = None,
+) -> go.Figure:
+    """Credit spread (top) and its trailing percentile (bottom).
+
+    ``frame`` needs ``spread`` and ``credit_pct``. ``overlay`` is the
+    unlagged daily spread where it exists: drawn against the monthly series it
+    makes the publication lag visible instead of asserted (DECISIONS.md C2/C4).
+    Two rows rather than two y-scales — percentage points and a 0-1 percentile
+    do not share an axis.
+    """
+    fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.55, 0.45],
+                        vertical_spacing=0.07)
+
+    fig.add_trace(
+        Line(
+            x=frame.index, y=frame["spread"], mode="lines",
+            name="Credit spread (percentage points)",
+            line=dict(color=SERIES_PRIMARY, width=1.2),
+            hovertemplate="%{y:.2f} pp<extra></extra>",
+        ),
+        row=1, col=1,
+    )
+    if overlay is not None and overlay.notna().any():
+        fig.add_trace(
+            Line(
+                x=overlay.index, y=overlay, mode="lines", name=overlay_label,
+                # Dashed: it shares the credit hue with the percentile line
+                # below, and the two sit next to each other in the legend.
+                line=dict(color=CREDIT_WIDE_FILL, width=1.0, dash="dot"),
+                opacity=0.85,
+                hovertemplate="%{y:.2f} pp (unlagged)<extra></extra>",
+            ),
+            row=1, col=1,
+        )
+    fig.add_trace(
+        Line(
+            x=frame.index, y=frame["credit_pct"], mode="lines",
+            name="Trailing percentile of the spread",
+            line=dict(color=CREDIT_WIDE_FILL, width=1.2),
+            hovertemplate="%{y:.0%} of its own history<extra></extra>",
+        ),
+        row=2, col=1,
+    )
+
+    shapes = _recession_shapes(recessions or [])
+    if burn_in_end is not None:
+        shapes.append(
+            dict(type="rect", xref="x", yref="paper", x0=frame.index[0], x1=burn_in_end,
+                 y0=0, y1=1, fillcolor="#9ca3af", opacity=0.30, line_width=0, layer="below")
+        )
+    fig.update_layout(shapes=shapes)
+    fig.add_hline(
+        y=float(credit_threshold_pct) / 100.0, row=2, col=1,
+        line=dict(color=INK, width=1.2, dash="dash"), layer="above",
+        annotation_text=f"wide above the {credit_threshold_pct:.0f}th percentile",
+        annotation_position="top right",
+        annotation_font=dict(size=10, color=INK),
+        annotation_bgcolor="rgba(255,255,255,0.88)",
+    )
+
+    _base_layout(fig, height=460, title=title)
+    fig.update_yaxes(title_text="percentage points", row=1, col=1)
+    fig.update_yaxes(title_text="0-1", range=[0, 1], tickformat=".0%", row=2, col=1)
+    return fig
+
+
 # --------------------------------------------------------------------------
 # panel 1: overview
 # --------------------------------------------------------------------------
@@ -166,10 +273,16 @@ def overview_chart(
     recessions: list[tuple[pd.Timestamp, pd.Timestamp]] | None = None,
     burn_in_end: pd.Timestamp | None = None,
     title: str | None = None,
+    credit_spans: list[tuple[pd.Timestamp, pd.Timestamp]] | None = None,
 ) -> go.Figure:
     """Log-scale price, shaded by state, with recession bars and a state ribbon.
 
-    ``frame`` needs columns: ``close, state, p_up, z, sigma_ann, vol_pct``.
+    ``frame`` needs columns: ``close, state, p_up, z, sigma_ann, vol_pct``, and
+    optionally ``credit_pct`` / ``credit_leg`` for the hover.
+
+    ``credit_spans`` draws credit-wide stretches as bands. The four-hue state
+    encoding is deliberately left alone: credit arrives as a second channel
+    (band plus hover text), not as four more colours.
     """
     fig = make_subplots(
         rows=2, cols=1, shared_xaxes=True, row_heights=[0.88, 0.12],
@@ -191,15 +304,25 @@ def overview_chart(
     labels = (
         frame["state"].astype("object").map(STATE_LABELS).fillna("not classified")
     )
-    custom = np.column_stack(
-        [
-            labels.to_numpy(),
-            frame["p_up"].to_numpy(),
-            frame["z"].to_numpy(),
-            frame["sigma_ann"].to_numpy(),
-            frame["vol_pct"].to_numpy() * 100.0,
-        ]
-    )
+    columns = [
+        labels.to_numpy(),
+        frame["p_up"].to_numpy(),
+        frame["z"].to_numpy(),
+        frame["sigma_ann"].to_numpy(),
+        frame["vol_pct"].to_numpy() * 100.0,
+    ]
+    hover_credit = ""
+    if "credit_pct" in frame:
+        leg = (
+            frame["credit_leg"].astype("object").fillna("n/a")
+            if "credit_leg" in frame
+            else pd.Series("n/a", index=frame.index)
+        )
+        columns += [frame["credit_pct"].to_numpy() * 100.0, leg.to_numpy()]
+        hover_credit = (
+            "<br>Credit %{customdata[6]}, %{customdata[5]:.0f}th pct"
+        )
+    custom = np.column_stack(columns)
     fig.add_trace(
         Line(
             x=frame.index, y=frame["close"], mode="lines", name="S&P 500 (price index)",
@@ -211,7 +334,8 @@ def overview_chart(
                 "State: %{customdata[0]}<br>"
                 "P(drift>0) %{customdata[1]:.2f}  (z %{customdata[2]:.2f})<br>"
                 "Volatility %{customdata[3]:.1f}% p.a., %{customdata[4]:.0f}th pct"
-                "<extra></extra>"
+                + hover_credit
+                + "<extra></extra>"
             ),
         ),
         row=1, col=1,
@@ -223,7 +347,7 @@ def overview_chart(
     fig.add_trace(_state_background(frame.index, frame["state"], opacity=1.0),
                   row=2, col=1)
 
-    shapes = _recession_shapes(recessions or [])
+    shapes = _recession_shapes(recessions or []) + _credit_shapes(credit_spans or [])
     if burn_in_end is not None:
         shapes.append(
             dict(
@@ -232,6 +356,17 @@ def overview_chart(
             )
         )
     fig.update_layout(shapes=shapes)
+    if credit_spans:
+        # Bands carry no legend entry of their own, so name them explicitly.
+        fig.add_trace(
+            go.Scatter(
+                x=[None], y=[None], mode="markers", name="Credit wide",
+                marker=dict(size=10, color=CREDIT_WIDE_FILL, opacity=0.5,
+                            symbol="square"),
+                hoverinfo="skip", showlegend=True,
+            ),
+            row=1, col=1,
+        )
 
     _base_layout(fig, height=520, title=title)
     fig.update_yaxes(type="log", title_text="Index level (log scale)", row=1, col=1)
@@ -476,6 +611,109 @@ def state_map(
     return fig
 
 
+def state_map_by_credit(
+    vol_pct: pd.Series,
+    p_up: pd.Series,
+    credit_leg: pd.Series,
+    vol_threshold_pct: float,
+    current: tuple[pd.Timestamp, float, float, str] | None = None,
+    title: str | None = None,
+    valid: pd.Series | None = None,
+) -> go.Figure:
+    """The state map split into credit-tight and credit-wide panels.
+
+    Small multiples rather than an eight-hue palette: eight categorical hues
+    cannot be told apart reliably, and faceting also puts the comparison the
+    reader actually wants — same trend/volatility corner, different credit —
+    side by side.
+
+    Each panel is shaded by its share of **its own** days, not of all days.
+    Credit-wide is a small minority of the sample, so a shared absolute scale
+    renders that panel almost blank: true about the sample size, useless about
+    where inside the panel the days actually sit. The absolute count rides in
+    each panel's title instead, where it cannot be missed.
+    """
+    legs = ["tight", "wide"]
+    ok_all = vol_pct.notna() & p_up.notna() & credit_leg.notna()
+    if valid is not None:
+        # The panel titles quote day counts, so they must count the same days
+        # the outcome tables do — burn-in excluded (DECISIONS.md V4).
+        ok_all &= valid.reindex(ok_all.index).fillna(False).astype(bool)
+    totals = {leg: int((ok_all & (credit_leg == leg)).sum()) for leg in legs}
+    grand = sum(totals.values()) or 1
+    fig = make_subplots(
+        rows=1, cols=2, shared_yaxes=True, horizontal_spacing=0.06,
+        subplot_titles=[
+            f"Credit {leg} — {totals[leg]:,} days ({100 * totals[leg] / grand:.1f}%)"
+            for leg in legs
+        ],
+    )
+    zmax = 0.0
+    for i, leg in enumerate(legs, start=1):
+        ok = ok_all & (credit_leg == leg)
+        if not ok.any():
+            continue
+        counts, _, _ = np.histogram2d(
+            (vol_pct[ok] * 100.0).to_numpy(), p_up[ok].to_numpy(),
+            bins=[40, 40], range=[[0, 100], [0, 1]],
+        )
+        share = counts / max(1, totals[leg]) * 100.0
+        zmax = max(zmax, float(share.max()))
+        fig.add_trace(
+            go.Heatmap(
+                x=np.linspace(1.25, 98.75, 40), y=np.linspace(0.0125, 0.9875, 40),
+                z=share.T, customdata=counts.T,
+                colorscale=[[j / (len(SEQ_RED) - 1), c] for j, c in enumerate(SEQ_RED)],
+                showscale=(i == 1),
+                colorbar=dict(
+                    title=dict(text="% of<br>panel", font=dict(size=10, color=INK_MUTED)),
+                    thickness=10, len=0.7, x=1.02,
+                    tickfont=dict(size=10, color=INK_MUTED),
+                ),
+                hovertemplate=(
+                    f"credit {leg}<br>vol pct %{{x:.0f}}<br>"
+                    "P(drift>0) %{y:.2f}<br>%{customdata} days "
+                    "(%{z:.2f}% of this panel)<extra></extra>"
+                ),
+                name=f"credit {leg}",
+            ),
+            row=1, col=i,
+        )
+
+    for i in (1, 2):
+        fig.add_vline(x=float(vol_threshold_pct),
+                      line=dict(color=INK, width=1, dash="dash"), row=1, col=i)
+        fig.add_hline(y=0.5, line=dict(color=INK, width=1, dash="dash"), row=1, col=i)
+        fig.update_xaxes(title_text="Volatility: trailing percentile",
+                         range=[0, 100], row=1, col=i)
+    fig.update_yaxes(title_text="Trend: P(drift > 0)", range=[0, 1], row=1, col=1)
+    for trace in fig.data:
+        if isinstance(trace, go.Heatmap):
+            trace.update(zmin=0, zmax=zmax or None)
+
+    if current is not None:
+        date, vp, pu, leg = current
+        col = 1 if leg == "tight" else 2
+        fig.add_trace(
+            go.Scatter(
+                x=[vp * 100.0], y=[pu], mode="markers+text", name=f"today ({date:%d %b %Y})",
+                marker=dict(size=13, color=INK, symbol="circle",
+                            line=dict(color="white", width=2)),
+                text=["today"], textposition="top center",
+                textfont=dict(size=10, color=INK),
+                hovertemplate=(f"<b>{date:%d %b %Y}</b><br>credit {leg}<br>"
+                               "vol pct %{x:.0f}<br>P(drift>0) %{y:.2f}<extra></extra>"),
+            ),
+            row=1, col=col,
+        )
+
+    _base_layout(fig, height=430, title=title)
+    fig.update_layout(hovermode="closest")
+    for ann in fig.layout.annotations[:2]:
+        ann.font = dict(size=12, color=INK)
+    return fig
+
+
 def continuous_heatmap(
     grid: np.ndarray,
     counts: np.ndarray,
@@ -519,79 +757,143 @@ def crash_probability_chart(
     horizon_label: str,
     base_row: str = "all days",
     title: str | None = None,
+    horizontal: bool | None = None,
 ) -> go.Figure:
     """Conditional crash probability per state, with bootstrap intervals.
 
     The unconditional base rate is drawn as a reference line, because a
     conditional rate without its base rate says nothing.
+
+    ``horizontal`` lays the bars on their side; it defaults to on above four
+    cells, because eight state names only fit upright by slanting them to the
+    point of illegibility.
     """
     cond = table[table["state"] != base_row].copy()
     base = table[table["state"] == base_row]
     base_rate = float(base["crash_rate"].iloc[0]) if len(base) else np.nan
+    if horizontal is None:
+        horizontal = len(cond) > 4
 
     # Episode counts ride on the tick labels rather than floating inside the
     # bars: they are the real sample size, so they should never be able to
     # collide with a whisker and disappear.
-    labels = [
-        f"{STATE_LABELS.get(s, s)}<br><span style='font-size:10px'>"
-        f"{int(n)} episode{'' if n == 1 else 's'}{' ⚠' if thin else ''}</span>"
-        for s, n, thin in zip(cond["state"], cond["n_episodes"], cond["thin"])
-    ]
     rates = cond["crash_rate"].to_numpy() * 100.0
+    names = [
+        state_label(s) if s in STATE_LABELS or "-" in s else s for s in cond["state"]
+    ]
+    counts = [
+        f"{int(n)} episode{'' if n == 1 else 's'}{' ⚠' if thin else ''}"
+        for n, thin in zip(cond["n_episodes"], cond["thin"])
+    ]
+    if horizontal:
+        # The rate rides on the axis label rather than inside the bar: laid on
+        # its side, the one spot a bar label could sit without being clipped by
+        # the bar's edge is exactly where the error whisker runs.
+        labels = [
+            f"{name}<br><span style='font-size:10px'>"
+            f"{'no episodes' if n == 0 else f'{r:.1f}%'} · {c}</span>"
+            for name, r, c, n in zip(names, rates, counts, cond["n_episodes"])
+        ]
+    else:
+        labels = [
+            f"{name}<br><span style='font-size:10px'>{c}</span>"
+            for name, c in zip(names, counts)
+        ]
     lo = (cond["crash_rate"] - cond["crash_rate_lo"]).to_numpy() * 100.0
     hi = (cond["crash_rate_hi"] - cond["crash_rate"]).to_numpy() * 100.0
 
-    fig = go.Figure()
-    fig.add_trace(
-        go.Bar(
-            x=labels, y=rates,
-            marker=dict(
-                color=[STATE_COLORS[s] for s in cond["state"]],
-                line=dict(color=SURFACE, width=2),
-            ),
-            width=0.62,
-            error_y=dict(type="data", symmetric=False, array=hi, arrayminus=lo,
-                         color=INK, thickness=1.2, width=5),
-            name="conditional rate",
-            customdata=np.column_stack([
-                cond["n_episodes"].to_numpy(),
-                cond["n_days"].to_numpy(),
-                cond["crash_rate_lo"].to_numpy() * 100.0,
-                cond["crash_rate_hi"].to_numpy() * 100.0,
-            ]),
-            hovertemplate=(
-                "<b>%{x}</b><br>P(fall of %{meta}% or more within " + horizon_label +
-                ") = %{y:.1f}%<br>90% interval %{customdata[2]:.1f}-%{customdata[3]:.1f}%"
-                "<br>%{customdata[0]} distinct episodes, %{customdata[1]:,} days"
-                "<extra></extra>"
-            ),
-            meta=f"{crash_threshold_pct:.0f}",
-            text=[f"{r:.1f}%" for r in rates],
-            textposition="inside",
-            # Anchored at the base of the bar, where the error whiskers never
-            # reach — centred text gets a whisker drawn straight through it.
-            insidetextanchor="start",
-            textfont=dict(size=12, color="white"),
-            cliponaxis=False,
-        )
+    marker = dict(
+        color=[state_color(s) for s in cond["state"]],
+        line=dict(color=SURFACE, width=2),
+        # Texture, not a fifth through eighth hue, separates the credit legs:
+        # a wide cell is the hatched twin of its tight sibling.
+        pattern=dict(
+            shape=["/" if is_credit_wide(s) else "" for s in cond["state"]],
+            size=5, solidity=0.26, fgcolor=SURFACE,
+        ),
     )
-    if np.isfinite(base_rate):
-        fig.add_hline(
-            y=base_rate * 100.0, line=dict(color=INK, width=1.5, dash="dash"),
+    customdata = np.column_stack([
+        cond["n_episodes"].to_numpy(),
+        cond["n_days"].to_numpy(),
+        cond["crash_rate_lo"].to_numpy() * 100.0,
+        cond["crash_rate_hi"].to_numpy() * 100.0,
+    ])
+    value_axis = "x" if horizontal else "y"
+    hover = (
+        f"<b>%{{{'y' if horizontal else 'x'}}}</b><br>"
+        f"P(fall of %{{meta}}% or more within {horizon_label}) = "
+        f"%{{{value_axis}:.1f}}%<br>"
+        "90% interval %{customdata[2]:.1f}-%{customdata[3]:.1f}%"
+        "<br>%{customdata[0]} distinct episodes, %{customdata[1]:,} days"
+        "<extra></extra>"
+    )
+    error = dict(type="data", symmetric=False, array=hi, arrayminus=lo,
+                 color=INK, thickness=1.2, width=5)
+    # A zero-height bar would otherwise swallow its own label, and the cells
+    # with no episodes at all are exactly the ones a reader must not miss.
+    text = [
+        "no episodes" if n == 0 else f"{r:.1f}%"
+        for r, n in zip(rates, cond["n_episodes"])
+    ]
+
+    fig = go.Figure()
+    if horizontal:
+        fig.add_trace(
+            go.Bar(
+                x=rates, y=labels, orientation="h", marker=marker, width=0.62,
+                error_x=error, name="conditional rate", customdata=customdata,
+                hovertemplate=hover, meta=f"{crash_threshold_pct:.0f}",
+                cliponaxis=False,
+            )
+        )
+        fig.add_vline(
+            x=base_rate * 100.0, line=dict(color=INK, width=1.5, dash="dash"),
             layer="above",
-            annotation_text=f"base rate, all days: {base_rate * 100:.1f}%",
-            annotation_position="top left",
+            annotation_text=f"base rate: {base_rate * 100:.1f}%",
+            annotation_position="top",
             annotation_font=dict(size=10, color=INK),
             annotation_bgcolor="rgba(255,255,255,0.88)",
         )
+        _base_layout(fig, height=max(420, 54 * len(cond) + 130), title=title)
+        right = float(np.nanmax(cond["crash_rate_hi"].to_numpy() * 100.0))
+        fig.update_xaxes(
+            range=[0, right * 1.12],
+            title_text=f"P(fall of {crash_threshold_pct:.0f}%+ within {horizon_label}), %",
+        )
+        # First row at the top, so the order matches the table beside it.
+        fig.update_yaxes(title_text="", autorange="reversed")
+    else:
+        fig.add_trace(
+            go.Bar(
+                x=labels, y=rates, marker=marker, width=0.62,
+                error_y=error, name="conditional rate", customdata=customdata,
+                hovertemplate=hover, meta=f"{crash_threshold_pct:.0f}",
+                text=text, textposition="inside",
+                # Anchored at the base of the bar, where the error whiskers never
+                # reach — centred text gets a whisker drawn straight through it.
+                insidetextanchor="start",
+                textfont=dict(size=12, color="white"), cliponaxis=False,
+            )
+        )
+        if np.isfinite(base_rate):
+            fig.add_hline(
+                y=base_rate * 100.0, line=dict(color=INK, width=1.5, dash="dash"),
+                layer="above",
+                annotation_text=f"base rate, all days: {base_rate * 100:.1f}%",
+                annotation_position="top left",
+                annotation_font=dict(size=10, color=INK),
+                annotation_bgcolor="rgba(255,255,255,0.88)",
+            )
+        _base_layout(fig, height=420, title=title)
+        # Leave headroom so the tallest whisker is not clipped.
+        top = float(np.nanmax(cond["crash_rate_hi"].to_numpy() * 100.0))
+        fig.update_yaxes(range=[0, max(top * 1.18, base_rate * 100.0 * 1.4)])
+        fig.update_yaxes(
+            title_text=f"P(fall of {crash_threshold_pct:.0f}%+ within {horizon_label}), %"
+        )
+        fig.update_xaxes(title_text="")
 
-    _base_layout(fig, height=420, title=title)
-    # Leave headroom so the tallest whisker is not clipped.
-    top = float(np.nanmax(cond["crash_rate_hi"].to_numpy() * 100.0))
-    fig.update_yaxes(range=[0, max(top * 1.18, base_rate * 100.0 * 1.4)])
     fig.update_layout(hovermode="closest", showlegend=False, bargap=0.38)
-    fig.update_yaxes(title_text=f"P(fall of {crash_threshold_pct:.0f}%+ within {horizon_label}), %")
-    fig.update_xaxes(title_text="")
     return fig
 
 
@@ -604,10 +906,10 @@ def forward_return_chart(
     """Median forward return per state with its 10th-90th percentile range."""
     rows = table.copy()
     labels = [
-        STATE_LABELS.get(s, "All days (base rate)" if s == base_row else s)
+        "All days (base rate)" if s == base_row else state_label(s)
         for s in rows["state"]
     ]
-    colors = [STATE_COLORS.get(s, INK) for s in rows["state"]]
+    colors = [INK if s == base_row else state_color(s) for s in rows["state"]]
 
     fig = go.Figure()
     for label, color, (_, r) in zip(labels, colors, rows.iterrows()):

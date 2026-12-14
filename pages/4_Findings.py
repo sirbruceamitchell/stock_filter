@@ -211,6 +211,98 @@ episode looks like none of them.
 )
 
 st.markdown("---")
+
+# ------------------------------------------------------- the credit axis
+credit = A.compute_credit(*controls.credit_args)
+if controls.credit_axis and credit.available:
+    table8 = A.compute_outcome_table8(
+        controls.vol_source, controls.trend_memory_days, controls.vol_threshold_pct,
+        *controls.credit_args, controls.horizon_days, controls.crash_threshold_pct,
+    )
+    cells8 = table8[table8["state"] != "all days"]
+    wide = cells8[cells8["state"].map(C.is_credit_wide)]
+    n_thin8 = int(cells8["thin"].sum())
+    n_empty8 = int((cells8["n_episodes"] == 0).sum())
+    wide_share = float(wide["share"].sum()) * 100.0
+    wide_eps = int(wide["n_episodes"].sum())
+
+    def cell8(state: str, col: str) -> float:
+        row = cells8[cells8["state"] == state]
+        return float(row[col].iloc[0]) if len(row) else float("nan")
+
+    variants = {}
+    for variant in ("base", "credit_and", "credit_or"):
+        res = A.compute_backtest(
+            controls.vol_source, controls.trend_memory_days,
+            controls.vol_threshold_pct, controls.cost_bps,
+            variant=variant, credit_source=controls.credit_source,
+            credit_percentile_window=controls.credit_percentile_window,
+            credit_threshold_pct=controls.credit_threshold_pct,
+        )
+        m, bh_ = res.metrics.loc["Rule"], res.metrics.loc["Buy and hold"]
+        variants[variant] = {
+            "cagr_gap": m["CAGR %"] - bh_["CAGR %"],
+            "dd_saved": m["Max drawdown %"] - bh_["Max drawdown %"],
+            "switches": m["Switches"],
+            "out": m["% time out of market"],
+        }
+
+    st.markdown(
+        f"""
+### What the credit axis adds
+
+**Very little, on this history, and the reason is sample size rather than
+judgement.** Splitting the four states by the Baa−Aaa spread gives eight cells,
+and **{n_thin8} of the 8** rest on fewer than
+{C.settings()['report']['min_episodes_flag']} distinct drawdown episodes —
+**{n_empty8} of them on none at all**. Credit reads wide on just
+**{wide_share:.1f}%** of days at the {controls.credit_threshold_pct}th-percentile
+cut, and those days contain **{wide_eps}** distinct crash episodes between them.
+A cell showing 0.0% with an interval of 0.0–0.0% is not evidence of safety; it is
+the absence of evidence, printed.
+
+The one comparison with enough behind it is the credit-tight pair: calm and
+trend down reads **{cell8('calm-down-tight', 'crash_rate') * 100:.1f}%**
+against the **{base:.1f}%** base rate, on
+{int(cell8('calm-down-tight', 'n_episodes'))} episodes — which is the phase-1
+finding, unchanged by adding the axis. The headline-looking cell, turbulent and
+trend down with credit wide, shows
+**{cell8('turbulent-down-wide', 'crash_rate') * 100:.1f}%** on
+{int(cell8('turbulent-down-wide', 'n_episodes'))} episode with a 90% interval of
+{cell8('turbulent-down-wide', 'crash_rate_lo') * 100:.0f}–{cell8('turbulent-down-wide', 'crash_rate_hi') * 100:.0f}%.
+That interval is the honest statement, and it spans most of the possible range.
+
+**The measurement has two structural limits, both of which are the data's, not
+the model's.** First, the monthly Moody's series is an average of the month it is
+stamped on, so it cannot reach the filter until that month ends: the figure in
+force is a median of 15 days old. In March 2020 the daily spread more than
+doubled while the filter still held February's reading, and the credit leg
+therefore called 2020 *tight* throughout the fall. Second, ranked against all
+history since 1928 the bar is set by the 1931–33 peak of 5.64pp, which has never
+been approached since — whole post-war decades contain no credit-wide day at all.
+The ten-year-window alternative in the sidebar fixes the second problem and not
+the first; both are reported because the first was declared in advance and the
+second was found while checking the axis, before any outcome was computed
+(`DECISIONS.md` C8).
+
+**Adding credit to the rule does not rescue it either.** Requiring credit wide
+as well as down and turbulent nearly switches the rule off — it is out of the
+market {variants['credit_and']['out']:.1f}% of the time across
+{variants['credit_and']['switches']:,.0f} switches — and the few exits it does
+make leave the worst drawdown **{abs(variants['credit_and']['dd_saved']):.1f}pp
+deeper than buy-and-hold**, while still giving up
+{abs(variants['credit_and']['cagr_gap']):.2f}pp of compound return. Accepting
+*either* turbulence or wide credit goes the other way: the deepest fall shrinks
+by {variants['credit_or']['dd_saved']:.1f}pp against buy-and-hold, bought with
+{abs(variants['credit_or']['cagr_gap']):.2f}pp a year and
+{variants['credit_or']['switches']:,.0f} switches — against the base rule's
+{variants['base']['dd_saved']:.1f}pp saved for
+{abs(variants['base']['cagr_gap']):.2f}pp. Every variant still loses to
+buy-and-hold on compound return.
+"""
+    )
+    st.markdown("---")
+
 st.markdown("#### The sensitivity table behind the third section")
 show = sens_frame.copy()
 show.columns = ["Trend memory N", "Crash rate, trend down (%)",

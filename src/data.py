@@ -34,7 +34,13 @@ SHILLER_URLS = (
     "https://img1.wsimg.com/blobby/go/e5e77e0b-59d1-44d9-ab25-4763ac982e53/downloads/ie_data.xls",
     "http://www.econ.yale.edu/~shiller/data/ie_data.xls",
 )
-USER_AGENT = "stock-filter-research/1.0 (+local analysis script)"
+# Do not set a custom User-Agent. FRED's edge tarpits requests whose UA it does
+# not recognise: a header of "stock-filter-research/1.0" (or any other unknown
+# token, and equally a spoofed browser string) gets no bytes and times out,
+# while the transports' own defaults ("curl/8.x", "python-requests/2.x") are
+# served normally in ~10 s. That one header, not this machine's IP, is why FRED
+# looked unreachable during the first build (DECISIONS.md D2/D3). Verified
+# 2026-12-12 across DTB3/TB3MS/USREC/BAA/AAA.
 
 # Market closures longer than a week that are real history, not data errors
 # (CLAUDE.md §3). Keyed by the first missing stretch's preceding trading day.
@@ -106,7 +112,7 @@ def _write_once(path: Path, payload: bytes) -> tuple[Path, bool]:
 # --------------------------------------------------------------------------
 
 def _get_requests(url: str, timeout: int) -> bytes:
-    resp = requests.get(url, timeout=timeout, headers={"User-Agent": USER_AGENT})
+    resp = requests.get(url, timeout=timeout)
     resp.raise_for_status()
     return resp.content
 
@@ -123,7 +129,7 @@ def _get_curl(url: str, timeout: int) -> bytes:
     if exe is None:
         raise RuntimeError("curl not available")
     proc = subprocess.run(
-        [exe, "-sSL", "--fail", "--http1.1", "--max-time", str(timeout), "-A", USER_AGENT, url],
+        [exe, "-sSL", "--fail", "--http1.1", "--max-time", str(timeout), url],
         capture_output=True, check=False,
     )
     if proc.returncode != 0 or not proc.stdout:
@@ -199,10 +205,10 @@ def fetch_fred(series: str) -> FetchResult:
     if path.exists():
         cached = pd.read_csv(path)
         return FetchResult(name, path, url, retrieval_date(path), False, len(cached))
-    # Deliberately impatient: when FRED is throttling, `make data` should fail
-    # fast and let the caller fall back, rather than sitting on five series for
-    # an hour. `scripts/fetch_fred_patient.sh` is the slow, polite path.
-    path, wrote = _write_once(path, _get(url, timeout=30, attempts=2))
+    # fredgraph.csv takes ~10 s per series, so give it room; still bounded so a
+    # genuine outage fails `make data` rather than hanging it, and the caller
+    # falls back. `scripts/fetch_fred_patient.sh` is the slow, polite path.
+    path, wrote = _write_once(path, _get(url, timeout=60, attempts=3))
     return FetchResult(name, path, url, retrieval_date(path), wrote, len(pd.read_csv(path)))
 
 
@@ -384,6 +390,138 @@ def _cash_from_irx(index: pd.DatetimeIndex) -> tuple[pd.Series, str]:
         "cached when this was built."
     )
     return (yld / 100.0 / 252.0).rename("cash_ret"), label
+
+
+# --------------------------------------------------------------------------
+# credit spread (CLAUDE.md §10; DECISIONS.md C1-C4)
+# --------------------------------------------------------------------------
+
+# source key -> (wide leg, tight leg, cadence, description)
+CREDIT_SOURCES: dict[str, tuple[str, str, str, str]] = {
+    "baa_aaa_m": (
+        "BAA", "AAA", "monthly",
+        "Moody's Baa less Aaa, monthly averages from 1919",
+    ),
+    "baa_aaa_d": (
+        "DBAA", "DAAA", "daily",
+        "Moody's Baa less Aaa, daily from 1986",
+    ),
+    "baa_10y_d": (
+        "DBAA", "DGS10", "daily",
+        "Moody's Baa less 10-year Treasury, daily from 1986",
+    ),
+}
+
+
+def _publish_monthly(monthly: pd.Series, index: pd.DatetimeIndex) -> pd.Series:
+    """Align a monthly series to trading days without look-ahead (C2).
+
+    FRED stamps Moody's monthly yields on the 1st of the month they describe,
+    but the figure *is the average of that month's daily observations* — so it
+    cannot be known until the month is over. Each observation is therefore
+    published on the first trading day of the following month and held until
+    the next one arrives.
+
+    Taking the stamp at face value would be a month of look-ahead at precisely
+    the moments this report is about: the figure dated 1 October 1929 already
+    contains the last week of October 1929.
+    """
+    shifted = monthly.copy()
+    shifted.index = shifted.index + pd.offsets.MonthBegin(1)
+    # Reindex onto the union first so a publication date falling on a weekend
+    # or a closure still takes effect on the next trading day.
+    return shifted.reindex(index.union(shifted.index)).ffill().reindex(index)
+
+
+def credit_spread(
+    index: pd.DatetimeIndex, source: str = "baa_aaa_m"
+) -> tuple[pd.Series, str]:
+    """Credit spread in percentage points, aligned causally to ``index``.
+
+    Returns ``(spread, source_label)``. ``source`` is one of
+    :data:`CREDIT_SOURCES`; the default is the only one reaching 1929-32.
+
+    Monthly sources are published with the one-month lag described in
+    :func:`_publish_monthly`. Daily sources are taken as known at the close of
+    the day they are stamped — the same standing the equity close gets — and
+    forward-filled across non-quote days only, never back-filled.
+    """
+    if source not in CREDIT_SOURCES:
+        raise ValueError(
+            f"unknown credit source {source!r}; expected one of "
+            f"{sorted(CREDIT_SOURCES)}"
+        )
+    wide_id, tight_id, cadence, description = CREDIT_SOURCES[source]
+    wide = load_fred(wide_id).dropna()
+    tight = load_fred(tight_id).dropna()
+    spread = (wide - tight).dropna()
+
+    if cadence == "monthly":
+        aligned = _publish_monthly(spread, index)
+        label = (
+            f"FRED {wide_id} - {tight_id} ({description}); month M's average "
+            "enters on the first trading day of M+1"
+        )
+    else:
+        aligned = (
+            spread.reindex(index.union(spread.index)).ffill().reindex(index)
+        )
+        label = f"FRED {wide_id} - {tight_id} ({description}); daily, no lag"
+
+    first = aligned.first_valid_index()
+    if first is not None:
+        label += f"; first value {first:%Y-%m-%d}"
+    return aligned.rename("credit_spread"), label
+
+
+def credit_alignment_stats(
+    index: pd.DatetimeIndex, source: str = "baa_aaa_m"
+) -> dict[str, float | int | str]:
+    """How stale the credit figure in force is, and what that costs (C2, C4).
+
+    For a monthly source, ``age_*_days`` is the age of the figure in force.
+    Where the true daily Baa-Aaa spread also exists (1986+), the comparison
+    against it quantifies the lag rather than asserting it is small — the
+    maximum gap is the honest number, because the lag bites hardest during
+    fast blowouts.
+    """
+    wide_id, tight_id, cadence, _ = CREDIT_SOURCES[source]
+    spread, _ = credit_spread(index, source)
+    out: dict[str, float | int | str] = {
+        "source": source,
+        "cadence": cadence,
+        "n_days": int(spread.notna().sum()),
+    }
+    first = spread.first_valid_index()
+    out["first_value"] = f"{first:%Y-%m-%d}" if first is not None else "n/a"
+
+    if cadence == "monthly":
+        raw = (load_fred(wide_id).dropna() - load_fred(tight_id).dropna()).dropna()
+        stamps = pd.Series(
+            raw.index + pd.offsets.MonthBegin(1), index=raw.index + pd.offsets.MonthBegin(1)
+        )
+        in_force = stamps.reindex(index.union(stamps.index)).ffill().reindex(index)
+        age = (pd.Series(index, index=index) - in_force).dt.days.dropna()
+        if len(age):
+            out["age_median_days"] = float(age.median())
+            out["age_p90_days"] = float(age.quantile(0.90))
+            out["age_max_days"] = float(age.max())
+
+    # Lagged monthly vs. true daily, on the overlap where both exist.
+    try:
+        truth, _ = credit_spread(index, "baa_aaa_d")
+    except FileNotFoundError:
+        return out
+    both = pd.concat({"aligned": spread, "truth": truth}, axis=1).dropna()
+    if len(both) > 1:
+        gap = (both["aligned"] - both["truth"]).abs()
+        out["vs_daily_n_days"] = int(len(both))
+        out["vs_daily_corr"] = float(both["aligned"].corr(both["truth"]))
+        out["vs_daily_mean_abs_pp"] = float(gap.mean())
+        out["vs_daily_p90_abs_pp"] = float(gap.quantile(0.90))
+        out["vs_daily_max_abs_pp"] = float(gap.max())
+        out["vs_daily_max_abs_on"] = f"{gap.idxmax():%Y-%m-%d}"
+    return out
 
 
 # NBER business-cycle peaks and troughs covering the sample, as published by

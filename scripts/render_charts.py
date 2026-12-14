@@ -84,9 +84,33 @@ def build_figures() -> list[tuple[str, object, tuple[int, int]]]:
     eps = EP.find_episodes(daily["close"], min_depth=0.20)
     memory_order = list(C.control("trend_memory")["options"].keys())
 
-    return [
+    # Credit axis (phase 2).
+    credit_col = f"credit_{defaults['credit_source']}"
+    credit_frame = None
+    credit_spans: list = []
+    if credit_col in daily:
+        credit_pct = S.credit_percentile(
+            daily[credit_col].astype("float64"),
+            window=int(defaults["credit_percentile_window"]),
+        )
+        leg = S.credit_leg(credit_pct, defaults["credit_threshold_pct"])
+        credit_frame = pd.DataFrame(
+            {"spread": daily[credit_col].astype("float64"),
+             "credit_pct": credit_pct, "credit_leg": leg}
+        )
+        credit_spans = P.leg_spans(leg.where(valid))
+        frame["credit_pct"] = credit_pct
+        frame["credit_leg"] = leg
+        state8 = S.classify8(
+            kal.p_up, daily[pct], credit_pct, defaults["vol_threshold_pct"],
+            defaults["credit_threshold_pct"], valid=valid,
+        )
+        table8 = O.outcome_table(state8, out)
+
+    figures: list[tuple[str, object, tuple[int, int]]] = [
         ("01_overview",
          P.overview_chart(frame, recessions=spans, burn_in_end=burn,
+                          credit_spans=credit_spans,
                           title="1 - The market, shaded by state"), (1500, 560)),
         ("02_volatility",
          P.volatility_chart(frame, defaults["vol_threshold_pct"], burn_in_end=burn,
@@ -123,6 +147,32 @@ def build_figures() -> list[tuple[str, object, tuple[int, int]]]:
                              title="Market return in the 20 trading days after each switch"),
          (1500, 370)),
     ]
+
+    if credit_frame is not None:
+        overlay, _ = D.credit_spread(daily.index, "baa_aaa_d")
+        figures += [
+            ("12_credit",
+             P.credit_chart(credit_frame, defaults["credit_threshold_pct"],
+                            burn_in_end=burn, overlay=overlay, recessions=spans,
+                            title="12 - Credit: Baa-Aaa and its trailing percentile"),
+             (1500, 500)),
+            ("13_state_map_by_credit",
+             P.state_map_by_credit(
+                 frame["vol_pct"], frame["p_up"], credit_frame["credit_leg"],
+                 defaults["vol_threshold_pct"],
+                 current=(frame.index[-1], float(frame["vol_pct"].iloc[-1]),
+                          float(frame["p_up"].iloc[-1]),
+                          str(credit_frame["credit_leg"].iloc[-1])),
+                 valid=valid,
+                 title="13 - The state map, split by credit"),
+             (1200, 470)),
+            ("14_crash_probability_8",
+             P.crash_probability_chart(
+                 table8, defaults["crash_threshold_pct"], defaults["horizon_label"],
+                 title="P(fall of 20%+ within 6 months) by eight-state cell"),
+             (1000, 620)),
+        ]
+    return figures
 
 
 def main() -> int:
