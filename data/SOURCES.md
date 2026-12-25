@@ -8,20 +8,20 @@ History requested from `1927-12-30`.
 
 | Series | Source | Cached file | Retrieved | Rows |
 |---|---|---|---|---|
-| gspc | `yahoo:^GSPC` | `data/raw/gspc_2026-12-13.csv` | 2026-12-13 | 24,855 |
-| sp500tr | `yahoo:^SP500TR` | `data/raw/sp500tr_2026-12-13.csv` | 2026-12-13 | 9,810 |
-| msft | `yahoo:MSFT` | `data/raw/msft_2026-12-13.csv` | 2026-12-13 | 10,267 |
-| ibm | `yahoo:IBM` | `data/raw/ibm_2026-12-13.csv` | 2026-12-13 | 16,346 |
-| irx | `yahoo:^IRX` | `data/raw/irx_2026-12-13.csv` | 2026-12-13 | 16,722 |
-| fred_dtb3 | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTB3` | `data/raw/fred_dtb3_2026-12-13.csv` | 2026-12-13 | 19,029 |
-| fred_tb3ms | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=TB3MS` | `data/raw/fred_tb3ms_2026-12-13.csv` | 2026-12-13 | 1,115 |
-| fred_usrec | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=USREC` | `data/raw/fred_usrec_2026-12-13.csv` | 2026-12-13 | 2,064 |
-| fred_baa | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAA` | `data/raw/fred_baa_2026-12-13.csv` | 2026-12-13 | 1,295 |
-| fred_aaa | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=AAA` | `data/raw/fred_aaa_2026-12-13.csv` | 2026-12-13 | 1,295 |
-| fred_dbaa | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=DBAA` | `data/raw/fred_dbaa_2026-12-13.csv` | 2026-12-13 | 10,681 |
-| fred_daaa | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=DAAA` | `data/raw/fred_daaa_2026-12-13.csv` | 2026-12-13 | 11,464 |
-| fred_dgs10 | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10` | `data/raw/fred_dgs10_2026-12-13.csv` | 2026-12-13 | 16,943 |
-| shiller_ie_data | `https://img1.wsimg.com/blobby/go/e5e77e0b-59d1-44d9-ab25-4763ac982e53/downloads/ie_data.xls` | `data/raw/shiller_ie_data_2026-12-13.xls` | 2026-12-13 | n/a |
+| gspc | `yahoo:^GSPC` | `data/raw/gspc_2026-12-25.csv` | 2026-12-25 | 24,864 |
+| sp500tr | `yahoo:^SP500TR` | `data/raw/sp500tr_2026-12-25.csv` | 2026-12-25 | 9,819 |
+| msft | `yahoo:MSFT` | `data/raw/msft_2026-12-25.csv` | 2026-12-25 | 10,276 |
+| ibm | `yahoo:IBM` | `data/raw/ibm_2026-12-25.csv` | 2026-12-25 | 16,355 |
+| irx | `yahoo:^IRX` | `data/raw/irx_2026-12-25.csv` | 2026-12-25 | 16,731 |
+| fred_dtb3 | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTB3` | `data/raw/fred_dtb3_2026-12-25.csv` | 2026-12-25 | 19,037 |
+| fred_tb3ms | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=TB3MS` | `data/raw/fred_tb3ms_2026-12-25.csv` | 2026-12-25 | 1,115 |
+| fred_usrec | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=USREC` | `data/raw/fred_usrec_2026-12-25.csv` | 2026-12-25 | 2,064 |
+| fred_baa | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAA` | `data/raw/fred_baa_2026-12-25.csv` | 2026-12-25 | 1,295 |
+| fred_aaa | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=AAA` | `data/raw/fred_aaa_2026-12-25.csv` | 2026-12-25 | 1,295 |
+| fred_dbaa | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=DBAA` | `data/raw/fred_dbaa_2026-12-25.csv` | 2026-12-25 | 10,690 |
+| fred_daaa | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=DAAA` | `data/raw/fred_daaa_2026-12-25.csv` | 2026-12-25 | 11,473 |
+| fred_dgs10 | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10` | `data/raw/fred_dgs10_2026-12-25.csv` | 2026-12-25 | 16,951 |
+| shiller_ie_data | `https://img1.wsimg.com/blobby/go/e5e77e0b-59d1-44d9-ab25-4763ac982e53/downloads/ie_data.xls` | `data/raw/shiller_ie_data_2026-12-25.xls` | 2026-12-25 | n/a |
 
 ## Notes
 
