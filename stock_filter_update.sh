@@ -1,6 +1,6 @@
 #!/bin/sh
 
-~/my_random_sleep 1153
+/home/bam/my_random_sleep 1153
 
 cd /home/bam/stock_filter
 echo "`date`" > last_update_of_stock_filter.txt
