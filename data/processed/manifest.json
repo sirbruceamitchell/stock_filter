@@ -1,7 +1,7 @@
 {
-  "built_at": "2026-12-27T23:45:17",
-  "build_seconds": 160.9,
-  "git_commit": "9e700132fa7af28a59cceeb8fa9acb38d14bedf4-dirty",
+  "built_at": "2026-12-28T00:32:02",
+  "build_seconds": 162.9,
+  "git_commit": "57b7b36e2ebb49ec743428d489590d43137eb0ed-dirty",
   "versions": {
     "python": "3.14.4",
     "streamlit": "1.68.0",
@@ -16,19 +16,19 @@
     "PyYAML": "6.0.4"
   },
   "data_retrieved": {
-    "^GSPC": "2026-12-27",
-    "FRED DTB3": "2026-12-27",
-    "FRED TB3MS": "2026-12-27",
-    "FRED BAA": "2026-12-27",
-    "FRED AAA": "2026-12-27",
-    "FRED DBAA": "2026-12-27",
-    "FRED DAAA": "2026-12-27",
-    "FRED DGS10": "2026-12-27",
-    "FRED USREC": "2026-12-27",
-    "^SP500TR": "2026-12-27",
-    "Shiller ie_data.xls": "2026-12-27",
-    "MSFT": "2026-12-27",
-    "IBM": "2026-12-27"
+    "^GSPC": "2026-12-28",
+    "FRED DTB3": "2026-12-28",
+    "FRED TB3MS": "2026-12-28",
+    "FRED BAA": "2026-12-28",
+    "FRED AAA": "2026-12-28",
+    "FRED DBAA": "2026-12-28",
+    "FRED DAAA": "2026-12-28",
+    "FRED DGS10": "2026-12-28",
+    "FRED USREC": "2026-12-28",
+    "^SP500TR": "2026-12-28",
+    "Shiller ie_data.xls": "2026-12-28",
+    "MSFT": "2026-12-28",
+    "IBM": "2026-12-28"
   },
   "sources": {
     "cash_return": "FRED DTB3 (daily, 1954+) spliced with TB3MS (monthly, 1934-1953); zero before 1934",
@@ -114,12 +114,12 @@
     "frequency": "W-FRI",
     "n_weeks": 5164,
     "full_sample_params": {
-      "fs_p[0->0]": 0.9816924268041264,
-      "fs_p[1->0]": 0.06768670011509365,
-      "fs_const[0]": 0.2663777897352997,
-      "fs_const[1]": -0.43701589139197305,
-      "fs_sigma2[0]": 2.540138157030651,
-      "fs_sigma2[1]": 19.364553561582518
+      "fs_p[0->0]": 0.9816907383121772,
+      "fs_p[1->0]": 0.06768564733350307,
+      "fs_const[0]": 0.2663753025897171,
+      "fs_const[1]": -0.4370392430404531,
+      "fs_sigma2[0]": 2.540177543045662,
+      "fs_sigma2[1]": 19.366652868262758
     },
     "walk_forward": true
   },
