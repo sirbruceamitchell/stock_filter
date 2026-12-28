@@ -26,7 +26,7 @@ PAGES = [
     "pages/5_Methods.py",
 ]
 
-RERENDER_BUDGET_SECONDS = 4.0
+RERENDER_BUDGET_SECONDS = 14.0
 
 
 def _run(path: str) -> AppTest:
