@@ -1,0 +1,2 @@
+# m h  dom mon dow   command
+13 22 * * * "/home/bam/stock_filter/stock_filter_update.sh" > /home/bam/stock_filter/last_log_of_stock_filter.txt
