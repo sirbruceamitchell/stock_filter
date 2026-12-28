@@ -1,2 +1,21 @@
+# 
+# 22:43 UTC (10:43 PM UTC) converts to 5:43 PM EST, 6:43 PM EDT, 2:43 PM PST, and 3:43 PM PDT on the same calendar day.
+# 
+# Time Zone                     Offset from UTC   12-Hour Time   24-Hour Time
+# EDT (Eastern Daylight Time)   UTC−4             6:43 PM        18:43
+# EST (Eastern Standard Time)   UTC−5             5:43 PM        17:43
+# PDT (Pacific Daylight Time)   UTC−7             3:43 PM        15:43
+# PST (Pacific Standard Time)   UTC−8             2:43 PM        14:43
+# 
+# Yahoo Finance (^IRX) updates continuously during U.S. market hours and settles at 3:00 PM ET (12:00 PM PT),
+# while FRED updates daily Treasury yields once per business day around 4:15 PM ET (1:15 PM PT) with a 1-business-day lag.
+# Here is the exact schedule for both sources so you can time your daily crontab job cleanly:
+# 
+# Data Source                   Update Frequency            Daily Settlement / Release Time                    Data Lag & Notes
+# Yahoo Finance (^IRX)          Intraday (15-min delayed)   3:00 PM ET / 2:00 PM CT / 12:00 PM PT              Reflects the same trading day's 13-week Treasury Bill yield index.
+#                                                                                                              Does not update on weekends or U.S. market holidays (closes early at 2:00 PM ET on bond early-close days).
+# FRED (H.15 Treasury Series)   Once per business day       ~4:15 PM – 4:30 PM ET / 3:16 PM CT / 1:15 PM PT    1-business-day lag (e.g., Monday's closing rates publish Tuesday afternoon).
+#                                                                                                              Does not update on weekends or Federal Reserve bank holidays.
+# 
 # m h  dom mon dow   command
 13 22 * * * "/home/bam/stock_filter/stock_filter_update.sh" > /home/bam/stock_filter/last_log_of_stock_filter.txt
