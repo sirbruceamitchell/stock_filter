@@ -1,5 +1,6 @@
 #!/bin/sh
 
+# comment out if not present
 /home/bam/my_random_sleep 1153
 
 cd /home/bam/stock_filter
