@@ -1,7 +1,7 @@
 {
-  "built_at": "2026-12-28T22:30:04",
-  "build_seconds": 161.2,
-  "git_commit": "b8696e4f382551f754e147f95b7f5d4bd5988243-dirty",
+  "built_at": "2026-12-29T01:22:42",
+  "build_seconds": 164.5,
+  "git_commit": "2344ad6c95041220204ba24e62e0418fd91c674d-dirty",
   "versions": {
     "python": "3.14.4",
     "streamlit": "1.68.0",
@@ -16,19 +16,19 @@
     "PyYAML": "6.0.4"
   },
   "data_retrieved": {
-    "^GSPC": "2026-12-28",
-    "FRED DTB3": "2026-12-28",
-    "FRED TB3MS": "2026-12-28",
-    "FRED BAA": "2026-12-28",
-    "FRED AAA": "2026-12-28",
-    "FRED DBAA": "2026-12-28",
-    "FRED DAAA": "2026-12-28",
-    "FRED DGS10": "2026-12-28",
-    "FRED USREC": "2026-12-28",
-    "^SP500TR": "2026-12-28",
-    "Shiller ie_data.xls": "2026-12-28",
-    "MSFT": "2026-12-28",
-    "IBM": "2026-12-28"
+    "^GSPC": "2026-12-29",
+    "FRED DTB3": "2026-12-29",
+    "FRED TB3MS": "2026-12-29",
+    "FRED BAA": "2026-12-29",
+    "FRED AAA": "2026-12-29",
+    "FRED DBAA": "2026-12-29",
+    "FRED DAAA": "2026-12-29",
+    "FRED DGS10": "2026-12-29",
+    "FRED USREC": "2026-12-29",
+    "^SP500TR": "2026-12-29",
+    "Shiller ie_data.xls": "2026-12-29",
+    "MSFT": "2026-12-29",
+    "IBM": "2026-12-29"
   },
   "sources": {
     "cash_return": "FRED DTB3 (daily, 1954+) spliced with TB3MS (monthly, 1934-1953); zero before 1934",
@@ -44,14 +44,14 @@
       "baa_aaa_m": {
         "source": "baa_aaa_m",
         "cadence": "monthly",
-        "n_days": 24863,
+        "n_days": 24864,
         "first_value": "1928-01-03",
         "age_median_days": 15.0,
         "age_p90_days": 27.0,
         "age_max_days": 30.0,
-        "vs_daily_n_days": 10325,
-        "vs_daily_corr": 0.9536713017897898,
-        "vs_daily_mean_abs_pp": 0.06300338983050852,
+        "vs_daily_n_days": 10326,
+        "vs_daily_corr": 0.9536784893192987,
+        "vs_daily_mean_abs_pp": 0.06300116211504944,
         "vs_daily_p90_abs_pp": 0.13000000000000078,
         "vs_daily_max_abs_pp": 1.4600000000000017,
         "vs_daily_max_abs_on": "2008-10-27"
@@ -59,9 +59,9 @@
       "baa_aaa_d": {
         "source": "baa_aaa_d",
         "cadence": "daily",
-        "n_days": 10325,
+        "n_days": 10326,
         "first_value": "1986-01-02",
-        "vs_daily_n_days": 10325,
+        "vs_daily_n_days": 10326,
         "vs_daily_corr": 1.0,
         "vs_daily_mean_abs_pp": 0.0,
         "vs_daily_p90_abs_pp": 0.0,
@@ -71,11 +71,11 @@
       "baa_10y_d": {
         "source": "baa_10y_d",
         "cadence": "daily",
-        "n_days": 10325,
+        "n_days": 10326,
         "first_value": "1986-01-02",
-        "vs_daily_n_days": 10325,
-        "vs_daily_corr": 0.8186547774249135,
-        "vs_daily_mean_abs_pp": 1.3115951573849878,
+        "vs_daily_n_days": 10326,
+        "vs_daily_corr": 0.8186734654266591,
+        "vs_daily_mean_abs_pp": 1.3115736974627155,
         "vs_daily_p90_abs_pp": 1.9100000000000001,
         "vs_daily_max_abs_pp": 3.2,
         "vs_daily_max_abs_on": "2020-03-20"
@@ -86,10 +86,10 @@
   },
   "sample": {
     "first_return": "1928-01-03",
-    "last_return": "2026-12-24",
-    "n_days": 24863,
+    "last_return": "2026-12-28",
+    "n_days": 24864,
     "burn_in_end": "1932-12-30",
-    "n_days_after_burn_in": 23611
+    "n_days_after_burn_in": 23612
   },
   "garch": {
     "model": "GJR-GARCH(1,1), Student-t errors, constant mean",
@@ -98,28 +98,28 @@
     "walk_forward_converged": 94,
     "first_fit_through": "1932-12-30",
     "full_sample_params": {
-      "mu": 0.05061601332119276,
-      "omega": 0.010574273047390757,
-      "alpha": 0.030432447614853732,
-      "gamma": 0.10649909521523261,
-      "beta": 0.907426436974746,
-      "nu": 5.9757841144530115,
+      "mu": 0.05061532777187637,
+      "omega": 0.010583886573908793,
+      "alpha": 0.03043458037432459,
+      "gamma": 0.10653507980140825,
+      "beta": 0.9073930338376583,
+      "nu": 5.9750630568820995,
       "fit_start": "1928-01-03",
-      "fit_end": "2026-12-24",
-      "n_obs": 24863,
+      "fit_end": "2026-12-28",
+      "n_obs": 24864,
       "converged": true
     }
   },
   "markov": {
     "frequency": "W-FRI",
-    "n_weeks": 5164,
+    "n_weeks": 5165,
     "full_sample_params": {
-      "fs_p[0->0]": 0.981690278031329,
-      "fs_p[1->0]": 0.06768250657464193,
-      "fs_const[0]": 0.266372229761597,
-      "fs_const[1]": -0.4369791681681619,
-      "fs_sigma2[0]": 2.5401806214624543,
-      "fs_sigma2[1]": 19.36663543919931
+      "fs_p[0->0]": 0.9816496008673764,
+      "fs_p[1->0]": 0.06812727823237384,
+      "fs_const[0]": 0.26646547743697024,
+      "fs_const[1]": -0.4378926252427756,
+      "fs_sigma2[0]": 2.540056286219797,
+      "fs_sigma2[1]": 19.369322980700268
     },
     "walk_forward": true
   },
@@ -148,8 +148,8 @@
     "ci": 0.9
   },
   "base_rate_identity": {
-    "weighted": 0.07332339791356185,
-    "unconditional": 0.07332339791356185
+    "weighted": 0.0733202759090522,
+    "unconditional": 0.0733202759090522
   },
   "warnings": [
     "6 of 8 eight-state cells rest on fewer than 5 distinct crash episodes at the default settings (expected: see DECISIONS.md C5)",
