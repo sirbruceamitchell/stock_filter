@@ -1,4 +1,15 @@
 # 
+# 00:13 UTC is 7:13 PM EST, 8:13 PM EDT, 4:13 PM PST, and 5:13 PM PDT on the previous calendar day.
+# Because all four North American time zones are behind UTC,
+# a time just after midnight UTC rolls back to the evening of the day before.
+# 
+# Time Zone                     UTC Offset   Converted Time (Previous Day)
+# EDT (Eastern Daylight Time)   UTC−4        8:13 PM (20:13)
+# EST (Eastern Standard Time)   UTC−5        7:13 PM (19:13)
+# PDT (Pacific Daylight Time)   UTC−7        5:13 PM (17:13)
+# PST (Pacific Standard Time)   UTC−8        4:13 PM (16:13)
+# 
+# 
 # 22:43 UTC (10:43 PM UTC) converts to 5:43 PM EST, 6:43 PM EDT, 2:43 PM PST, and 3:43 PM PDT on the same calendar day.
 # 
 # Time Zone                     Offset from UTC   12-Hour Time   24-Hour Time
@@ -18,4 +29,4 @@
 #                                                                                                              Does not update on weekends or Federal Reserve bank holidays.
 # 
 # m h  dom mon dow   command
-13 22 * * * "/home/bam/stock_filter/stock_filter_update.sh" > /home/bam/stock_filter/last_log_of_stock_filter.txt
+13  0 * * * "/home/bam/stock_filter/stock_filter_update.sh" > /home/bam/stock_filter/last_log_of_stock_filter.txt
