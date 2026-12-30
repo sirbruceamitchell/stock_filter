@@ -1,7 +1,7 @@
 {
-  "built_at": "2026-12-30T02:15:57",
-  "build_seconds": 164.6,
-  "git_commit": "3d312bcf38509a9efd8ce123d930ada37ca3b25e-dirty",
+  "built_at": "2026-12-30T02:42:26",
+  "build_seconds": 163.6,
+  "git_commit": "5e63111e1b8bec8b10f819636f602d19f17ba223-dirty",
   "versions": {
     "python": "3.14.4",
     "streamlit": "1.68.0",
@@ -28,7 +28,14 @@
     "^SP500TR": "2026-12-30",
     "Shiller ie_data.xls": "2026-12-30",
     "MSFT": "2026-12-30",
-    "IBM": "2026-12-30"
+    "IBM": "2026-12-30",
+    "INTC": "2026-12-30",
+    "AAPL": "2026-12-30",
+    "NVDA": "2026-12-30",
+    "GOOGL": "2026-12-30",
+    "GOOG": "2026-12-30",
+    "AMZN": "2026-12-30",
+    "COST": "2026-12-30"
   },
   "sources": {
     "cash_return": "FRED DTB3 (daily, 1954+) spliced with TB3MS (monthly, 1934-1953); zero before 1934",
@@ -114,12 +121,12 @@
     "frequency": "W-FRI",
     "n_weeks": 5165,
     "full_sample_params": {
-      "fs_p[0->0]": 0.9816505743502847,
-      "fs_p[1->0]": 0.0680761468031906,
-      "fs_const[0]": 0.2663910398135669,
-      "fs_const[1]": -0.4378515485840525,
-      "fs_sigma2[0]": 2.5401983742495324,
-      "fs_sigma2[1]": 19.370986430781784
+      "fs_p[0->0]": 0.9816545844014002,
+      "fs_p[1->0]": 0.06808574726944594,
+      "fs_const[0]": 0.266406802422462,
+      "fs_const[1]": -0.4380882300798571,
+      "fs_sigma2[0]": 2.540122368700941,
+      "fs_sigma2[1]": 19.368803648424674
     },
     "walk_forward": true
   },
