@@ -32,7 +32,7 @@ from . import states as S
 _PROMOTE_PREFIXES = ("sigma_", "volpct_", "sbar_", "p_high_vol", "credit_")
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, ttl=300)
 def load_daily() -> pd.DataFrame:
     frame = pd.read_parquet(C.DAILY_PARQUET)
     for col in frame.columns:
@@ -41,35 +41,35 @@ def load_daily() -> pd.DataFrame:
     return frame
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, ttl=300)
 def load_episodes() -> pd.DataFrame:
     return pd.read_parquet(C.EPISODES_PARQUET)
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, ttl=300)
 def load_markov() -> pd.DataFrame:
     return pd.read_parquet(C.MARKOV_PARQUET)
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, ttl=300)
 def load_garch_params() -> pd.DataFrame:
     return pd.read_parquet(C.GARCH_PARAMS_PARQUET)
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, ttl=300)
 def load_manifest() -> dict:
     if not C.MANIFEST_PATH.exists():
         return {}
     return json.loads(C.MANIFEST_PATH.read_text())
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, ttl=300)
 def load_side(name: str) -> pd.DataFrame | None:
     path = C.DATA_PROCESSED / f"{name}.parquet"
     return pd.read_parquet(path) if path.exists() else None
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, ttl=300)
 def load_reference_table() -> pd.DataFrame | None:
     path = C.DATA_PROCESSED / "reference_outcome_table.parquet"
     return pd.read_parquet(path) if path.exists() else None
@@ -95,7 +95,7 @@ class Core:
     vol_threshold_pct: float
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, ttl=300)
 def compute_core(
     vol_source: str, trend_memory_days: int, vol_threshold_pct: float
 ) -> Core:
@@ -154,7 +154,7 @@ class Credit:
         return bool(self.frame["spread"].notna().any())
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, ttl=300)
 def compute_credit(
     credit_source: str, credit_percentile_window: int, credit_threshold_pct: float
 ) -> Credit:
@@ -185,7 +185,7 @@ def compute_credit(
                   int(credit_percentile_window), float(credit_threshold_pct))
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, ttl=300)
 def compute_state8(
     vol_source: str,
     trend_memory_days: int,
@@ -205,7 +205,7 @@ def compute_state8(
     )
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, ttl=300)
 def compute_outcome_table8(
     vol_source: str,
     trend_memory_days: int,
@@ -232,7 +232,7 @@ def compute_outcome_table8(
     return O.outcome_table(state8, out, with_ci=True, n_boot=n_boot)
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, ttl=300)
 def compute_outcome_table(
     vol_source: str,
     trend_memory_days: int,
@@ -247,7 +247,7 @@ def compute_outcome_table(
     return O.outcome_table(core.frame["state"], out, with_ci=True, n_boot=n_boot)
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, ttl=300)
 def compute_forward_outcomes(
     horizon_days: int, crash_threshold_pct: float
 ) -> pd.DataFrame:
@@ -257,7 +257,7 @@ def compute_forward_outcomes(
     return out.frame()
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, ttl=300)
 def compute_continuous_grid(
     vol_source: str,
     trend_memory_days: int,
@@ -277,7 +277,7 @@ def compute_continuous_grid(
     )
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, ttl=300)
 def compute_episodes(
     vol_source: str,
     trend_memory_days: int,
@@ -303,7 +303,7 @@ class Backtest:
     settings: dict
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, ttl=300)
 def compute_backtest(
     vol_source: str,
     trend_memory_days: int,
@@ -336,7 +336,7 @@ def compute_backtest(
     )
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, ttl=300)
 def compute_robustness_grid(
     vol_source: str,
     cost_bps: float,
@@ -368,7 +368,7 @@ def compute_robustness_grid(
     )
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, ttl=300)
 def compute_markov_agreement(
     vol_source: str, vol_threshold_pct: float, which: str = "p_high_vol_wf"
 ) -> pd.DataFrame | None:
@@ -381,7 +381,7 @@ def compute_markov_agreement(
     return M.agreement_table(daily[which].where(valid), turbulent)
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, ttl=300)
 def compute_total_return_comparison(
     vol_source: str, trend_memory_days: int, vol_threshold_pct: float, cost_bps: float
 ) -> pd.DataFrame | None:
