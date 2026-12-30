@@ -21,5 +21,6 @@ echo "DATA_UPDATED_AT = \"$(date -u +'%Y-%m-%dT%H:%M:%SZ')\"" > src/_data_stamp.
 
 # 5. Commit and push everything to main
 git add data/processed/ README.md src/_data_stamp.py
+git add -u
 git commit -S -m "Update data as of ${TODAY}"
 git push origin main
