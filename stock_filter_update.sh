@@ -1,4 +1,5 @@
-#!/bin/sh
+#!/bin/bash
+set -euo pipefail
 
 /home/bam/my_random_sleep 1153
 
@@ -13,15 +14,19 @@ sync
 make model
 sync
 
-# 3. Update the "as of" date in README.md to today's UTC date
-TODAY=$(date -u +'%Y-%m-%d')
-sed -i -E "s/(All specified series, FRED included, are cached and in use as of )[0-9]{4}-[0-9]{2}-[0-9]{2}(\.)/\1${TODAY}\2/" README.md
+# 3. Capture full local timestamp with timezone offset and abbreviation
+STAMP=$(date +"%a %b %Y-%m-%d %H:%M:%S %z %Z")
 
-# 4. Update a tiny .py version stamp so Streamlit Cloud immediately pulls the commit
-echo "DATA_UPDATED_AT = \"$(date -u +'%Y-%m-%dT%H:%M:%SZ')\"" > src/_data_stamp.py
+# 4. Update README.md "as of" line (matches either old YYYY-MM-DD or new full format)
+sed -i -E "s/(All specified series, FRED included, are cached and in use as of )[^.]+(\.)/\1${STAMP}\2/" README.md
 
-# 5. Commit and push everything to main
+# 5. Update a tiny .py version stamp so Streamlit Cloud immediately pulls the commit
+# 5. Update the Python trigger file so Streamlit Cloud pulls immediately
+echo "DATA_UPDATED_AT = \"${STAMP}\"" > src/_data_stamp.py
+
+
+# 6. Commit and push everything to main
 git add data/processed/ README.md src/_data_stamp.py
 git add -u
-git commit -S -m "Update data as of ${TODAY}"
+git commit -S -m "Update data as of ${STAMP}"
 git push origin main
