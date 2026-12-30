@@ -140,7 +140,7 @@ Things worth knowing before sending the link:
 
 ## Data notes
 
-All specified series, FRED included, are cached and in use as of 2026-12-29.
+All specified series, FRED included, are cached and in use as of 2026-12-30.
 Earlier builds fell back to Yahoo `^IRX` for cash and to hardcoded NBER dates
 for recession shading, on the belief that FRED had blocked the build machine's
 IP. It had not — the cause was the custom `User-Agent` the fetchers sent:
