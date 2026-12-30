@@ -1,7 +1,7 @@
 {
-  "built_at": "Wed Dec 2026-12-30 12:09:35 -0800 PST",
-  "build_seconds": 164.2,
-  "git_commit": "109adb29470dd0b0b90c82d3ac8d9f056fa64135-dirty",
+  "built_at": "Wed Dec 2026-12-30 12:27:21 -0800 PST",
+  "build_seconds": 164.4,
+  "git_commit": "4267f744ce3e57372cec3c2cca898199a8052f23-dirty",
   "versions": {
     "python": "3.14.4",
     "streamlit": "1.68.0",
@@ -121,12 +121,12 @@
     "frequency": "W-FRI",
     "n_weeks": 5165,
     "full_sample_params": {
-      "fs_p[0->0]": 0.9816524533681845,
-      "fs_p[1->0]": 0.06808217136191334,
-      "fs_const[0]": 0.2663959788475813,
-      "fs_const[1]": -0.43798905066791344,
-      "fs_sigma2[0]": 2.5401795468410207,
-      "fs_sigma2[1]": 19.370985870252444
+      "fs_p[0->0]": 0.981654726102274,
+      "fs_p[1->0]": 0.06808700682791977,
+      "fs_const[0]": 0.26642202990088343,
+      "fs_const[1]": -0.4382673700302708,
+      "fs_sigma2[0]": 2.540059487333614,
+      "fs_sigma2[1]": 19.36668301051393
     },
     "walk_forward": true
   },
