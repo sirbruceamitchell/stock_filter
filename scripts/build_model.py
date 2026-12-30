@@ -19,6 +19,7 @@ import platform
 import subprocess
 import sys
 import time
+from datetime import datetime
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
@@ -360,9 +361,10 @@ def main(argv: list[str] | None = None) -> int:
     for name, frame in side.items():
         frame.to_parquet(C.DATA_PROCESSED / f"{name}.parquet", index=True)
 
+    now_formatted = datetime.now().astimezone().strftime("%a %b %Y-%m-%d %H:%M:%S %z %Z")
     elapsed = time.time() - started
     manifest = {
-        "built_at": pd.Timestamp.now().isoformat(timespec="seconds"),
+        "built_at": now_formatted,
         "build_seconds": round(elapsed, 1),
         "git_commit": _git_commit(),
         "versions": _versions(),

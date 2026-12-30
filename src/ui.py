@@ -389,7 +389,7 @@ def footer(controls: Controls | None = None) -> None:
         gspc = retrieved.get("^GSPC", "unknown")
         bits.append(f"Price data through **{sample.get('last_return', '?')}** "
                     f"(retrieved {gspc})")
-        bits.append(f"models fit **{manifest.get('built_at', '?')[:10]}**")
+        bits.append(f"models fit **{manifest.get('built_at', '?')}**")
         commit = manifest.get("git_commit", "")
         if commit and commit != "unknown":
             bits.append(f"commit `{commit[:10]}`")
