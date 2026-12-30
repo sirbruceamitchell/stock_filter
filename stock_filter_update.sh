@@ -3,6 +3,7 @@
 /home/bam/my_random_sleep 1153
 
 cd /home/bam/stock_filter
+git pull --recurse-submodules 
 echo "`date`" > last_update_of_stock_filter.txt
 sync
 
