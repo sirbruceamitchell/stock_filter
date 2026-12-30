@@ -101,7 +101,7 @@ data:
   tickers:
     index: "^GSPC"
     total_return: "^SP500TR"
-    stocks: ["MSFT", "IBM"]
+    stocks: ["MSFT", "IBM", "INTC", "AAPL", "NVDA", "GOOGL", "GOOG", "AMZN", "COST"]
     # 13-week T-bill rate: the fallback cash series used only when FRED's
     # DTB3/TB3MS are not cached. See src/data.cash_daily_return.
     tbill_fallback: "^IRX"
