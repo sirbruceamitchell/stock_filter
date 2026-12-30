@@ -12,6 +12,13 @@ History requested from `1927-12-30`.
 | sp500tr | `yahoo:^SP500TR` | `data/raw/sp500tr_2026-12-30.csv` | 2026-12-30 | 9,821 |
 | msft | `yahoo:MSFT` | `data/raw/msft_2026-12-30.csv` | 2026-12-30 | 10,278 |
 | ibm | `yahoo:IBM` | `data/raw/ibm_2026-12-30.csv` | 2026-12-30 | 16,357 |
+| intc | `yahoo:INTC` | `data/raw/intc_2026-12-30.csv` | 2026-12-30 | 11,792 |
+| aapl | `yahoo:AAPL` | `data/raw/aapl_2026-12-30.csv` | 2026-12-30 | 11,604 |
+| nvda | `yahoo:NVDA` | `data/raw/nvda_2026-12-30.csv` | 2026-12-30 | 7,027 |
+| googl | `yahoo:GOOGL` | `data/raw/googl_2026-12-30.csv` | 2026-12-30 | 5,626 |
+| goog | `yahoo:GOOG` | `data/raw/goog_2026-12-30.csv` | 2026-12-30 | 5,626 |
+| amzn | `yahoo:AMZN` | `data/raw/amzn_2026-12-30.csv` | 2026-12-30 | 7,452 |
+| cost | `yahoo:COST` | `data/raw/cost_2026-12-30.csv` | 2026-12-30 | 10,197 |
 | irx | `yahoo:^IRX` | `data/raw/irx_2026-12-30.csv` | 2026-12-30 | 16,733 |
 | fred_dtb3 | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTB3` | `data/raw/fred_dtb3_2026-12-30.csv` | 2026-12-30 | 19,041 |
 | fred_tb3ms | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=TB3MS` | `data/raw/fred_tb3ms_2026-12-30.csv` | 2026-12-30 | 1,115 |
