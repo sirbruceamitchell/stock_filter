@@ -1,7 +1,7 @@
 {
-  "built_at": "Wed Dec 2026-12-30 16:12:02 -0800 PST",
-  "build_seconds": 127.4,
-  "git_commit": "72a371e46c93dcdd245963bde74f6562701d40d4-dirty",
+  "built_at": "Wed Dec 2026-12-30 16:16:39 -0800 PST",
+  "build_seconds": 165.3,
+  "git_commit": "aafe1954df7adc4fdba2a1a090c913fd9a264f59-dirty",
   "versions": {
     "python": "3.14.4",
     "streamlit": "1.68.0",
@@ -51,14 +51,14 @@
       "baa_aaa_m": {
         "source": "baa_aaa_m",
         "cadence": "monthly",
-        "n_days": 24866,
+        "n_days": 24865,
         "first_value": "1928-01-03",
         "age_median_days": 15.0,
         "age_p90_days": 27.0,
         "age_max_days": 30.0,
-        "vs_daily_n_days": 10328,
-        "vs_daily_corr": 0.9536928535583185,
-        "vs_daily_mean_abs_pp": 0.06299670797831144,
+        "vs_daily_n_days": 10327,
+        "vs_daily_corr": 0.9536856732412397,
+        "vs_daily_mean_abs_pp": 0.06299893483102552,
         "vs_daily_p90_abs_pp": 0.13000000000000078,
         "vs_daily_max_abs_pp": 1.4600000000000017,
         "vs_daily_max_abs_on": "2008-10-27"
@@ -66,9 +66,9 @@
       "baa_aaa_d": {
         "source": "baa_aaa_d",
         "cadence": "daily",
-        "n_days": 10328,
+        "n_days": 10327,
         "first_value": "1986-01-02",
-        "vs_daily_n_days": 10328,
+        "vs_daily_n_days": 10327,
         "vs_daily_corr": 1.0,
         "vs_daily_mean_abs_pp": 0.0,
         "vs_daily_p90_abs_pp": 0.0,
@@ -78,11 +78,11 @@
       "baa_10y_d": {
         "source": "baa_10y_d",
         "cadence": "daily",
-        "n_days": 10328,
+        "n_days": 10327,
         "first_value": "1986-01-02",
-        "vs_daily_n_days": 10328,
-        "vs_daily_corr": 0.8187133749917929,
-        "vs_daily_mean_abs_pp": 1.3115269171185129,
+        "vs_daily_n_days": 10327,
+        "vs_daily_corr": 0.8186940635663718,
+        "vs_daily_mean_abs_pp": 1.3115493366902293,
         "vs_daily_p90_abs_pp": 1.9100000000000001,
         "vs_daily_max_abs_pp": 3.2,
         "vs_daily_max_abs_on": "2020-03-20"
@@ -93,10 +93,10 @@
   },
   "sample": {
     "first_return": "1928-01-03",
-    "last_return": "2026-12-30",
-    "n_days": 24866,
+    "last_return": "2026-12-29",
+    "n_days": 24865,
     "burn_in_end": "1932-12-30",
-    "n_days_after_burn_in": 23614
+    "n_days_after_burn_in": 23613
   },
   "garch": {
     "model": "GJR-GARCH(1,1), Student-t errors, constant mean",
@@ -105,15 +105,15 @@
     "walk_forward_converged": 94,
     "first_fit_through": "1932-12-30",
     "full_sample_params": {
-      "mu": 0.050600917628489395,
-      "omega": 0.010603892643339647,
-      "alpha": 0.030450677398065784,
-      "gamma": 0.10661509772037324,
-      "beta": 0.907313311940073,
-      "nu": 5.974087046210434,
+      "mu": 0.050609047346008296,
+      "omega": 0.010593915364487597,
+      "alpha": 0.030441152266079578,
+      "gamma": 0.10657463128808713,
+      "beta": 0.9073544744436938,
+      "nu": 5.974505599464039,
       "fit_start": "1928-01-03",
-      "fit_end": "2026-12-30",
-      "n_obs": 24866,
+      "fit_end": "2026-12-29",
+      "n_obs": 24865,
       "converged": true
     }
   },
@@ -121,12 +121,12 @@
     "frequency": "W-FRI",
     "n_weeks": 5165,
     "full_sample_params": {
-      "fs_p[0->0]": 0.9816613108798347,
-      "fs_p[1->0]": 0.06801270739581355,
-      "fs_const[0]": 0.26635120654407557,
-      "fs_const[1]": -0.4382023316232028,
-      "fs_sigma2[0]": 2.5401589412444685,
-      "fs_sigma2[1]": 19.364662646283854
+      "fs_p[0->0]": 0.9816538405372948,
+      "fs_p[1->0]": 0.06808684033173953,
+      "fs_const[0]": 0.2664026247420737,
+      "fs_const[1]": -0.4380180025139723,
+      "fs_sigma2[0]": 2.5401390688588883,
+      "fs_sigma2[1]": 19.369419628607147
     },
     "walk_forward": true
   },
@@ -155,8 +155,8 @@
     "ci": 0.9
   },
   "base_rate_identity": {
-    "weighted": 0.07331403269754769,
-    "unconditional": 0.07331403269754769
+    "weighted": 0.07331715417039213,
+    "unconditional": 0.07331715417039213
   },
   "warnings": [
     "6 of 8 eight-state cells rest on fewer than 5 distinct crash episodes at the default settings (expected: see DECISIONS.md C5)",
