@@ -20,14 +20,14 @@ History requested from `1927-12-30`.
 | amzn | `yahoo:AMZN` | `data/raw/amzn_2026-12-31.csv` | 2026-12-31 | 7,454 |
 | cost | `yahoo:COST` | `data/raw/cost_2026-12-31.csv` | 2026-12-31 | 10,199 |
 | irx | `yahoo:^IRX` | `data/raw/irx_2026-12-31.csv` | 2026-12-31 | 16,735 |
-| fred_dtb3 | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTB3` | `data/raw/fred_dtb3_2026-12-31.csv` | 2026-12-31 | 19,042 |
+| fred_dtb3 | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTB3` | `data/raw/fred_dtb3_2026-12-31.csv` | 2026-12-31 | 19,043 |
 | fred_tb3ms | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=TB3MS` | `data/raw/fred_tb3ms_2026-12-31.csv` | 2026-12-31 | 1,115 |
 | fred_usrec | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=USREC` | `data/raw/fred_usrec_2026-12-31.csv` | 2026-12-31 | 2,064 |
 | fred_baa | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAA` | `data/raw/fred_baa_2026-12-31.csv` | 2026-12-31 | 1,295 |
 | fred_aaa | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=AAA` | `data/raw/fred_aaa_2026-12-31.csv` | 2026-12-31 | 1,295 |
-| fred_dbaa | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=DBAA` | `data/raw/fred_dbaa_2026-12-31.csv` | 2026-12-31 | 10,694 |
-| fred_daaa | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=DAAA` | `data/raw/fred_daaa_2026-12-31.csv` | 2026-12-31 | 11,477 |
-| fred_dgs10 | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10` | `data/raw/fred_dgs10_2026-12-31.csv` | 2026-12-31 | 16,956 |
+| fred_dbaa | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=DBAA` | `data/raw/fred_dbaa_2026-12-31.csv` | 2026-12-31 | 10,695 |
+| fred_daaa | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=DAAA` | `data/raw/fred_daaa_2026-12-31.csv` | 2026-12-31 | 11,478 |
+| fred_dgs10 | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10` | `data/raw/fred_dgs10_2026-12-31.csv` | 2026-12-31 | 16,957 |
 | shiller_ie_data | `https://img1.wsimg.com/blobby/go/e5e77e0b-59d1-44d9-ab25-4763ac982e53/downloads/ie_data.xls` | `data/raw/shiller_ie_data_2026-12-31.xls` | 2026-12-31 | n/a |
 
 ## Notes

@@ -1,7 +1,7 @@
 {
-  "built_at": "Thu Dec 2026-12-31 07:48:08 -0800 PST",
-  "build_seconds": 126.5,
-  "git_commit": "e4a5653b317375f04182d04439210deea9982f20-dirty",
+  "built_at": "Thu Dec 2026-12-31 17:32:49 -0800 PST",
+  "build_seconds": 168.3,
+  "git_commit": "d8ddc48fb4c1754e9f12271fc0fc2afa2aaf2b3b-dirty",
   "versions": {
     "python": "3.14.4",
     "streamlit": "1.68.0",
@@ -57,7 +57,7 @@
         "age_p90_days": 27.0,
         "age_max_days": 30.0,
         "vs_daily_n_days": 10329,
-        "vs_daily_corr": 0.9537000302732398,
+        "vs_daily_corr": 0.953700030273239,
         "vs_daily_mean_abs_pp": 0.06299448155678193,
         "vs_daily_p90_abs_pp": 0.13000000000000078,
         "vs_daily_max_abs_pp": 1.4600000000000017,
@@ -81,8 +81,8 @@
         "n_days": 10329,
         "first_value": "1986-01-02",
         "vs_daily_n_days": 10329,
-        "vs_daily_corr": 0.8187320397249346,
-        "vs_daily_mean_abs_pp": 1.3115054700358215,
+        "vs_daily_corr": 0.8187294514099077,
+        "vs_daily_mean_abs_pp": 1.3115093426275535,
         "vs_daily_p90_abs_pp": 1.9100000000000001,
         "vs_daily_max_abs_pp": 3.2,
         "vs_daily_max_abs_on": "2020-03-20"
@@ -105,12 +105,12 @@
     "walk_forward_converged": 94,
     "first_fit_through": "1932-12-30",
     "full_sample_params": {
-      "mu": 0.05057054719954235,
-      "omega": 0.010597742075503487,
-      "alpha": 0.030441016189096108,
-      "gamma": 0.10659028531581904,
-      "beta": 0.907341084609752,
-      "nu": 5.9755499609417075,
+      "mu": 0.05056969305978399,
+      "omega": 0.010598296608523832,
+      "alpha": 0.030442438713964775,
+      "gamma": 0.10659162519718332,
+      "beta": 0.907338634476816,
+      "nu": 5.975491661218884,
       "fit_start": "1928-01-03",
       "fit_end": "2026-12-31",
       "n_obs": 24867,
@@ -121,12 +121,12 @@
     "frequency": "W-FRI",
     "n_weeks": 5165,
     "full_sample_params": {
-      "fs_p[0->0]": 0.9816985672608645,
-      "fs_p[1->0]": 0.06759249219119741,
-      "fs_const[0]": 0.26618542570274634,
-      "fs_const[1]": -0.43777540230482154,
-      "fs_sigma2[0]": 2.5402020304339126,
-      "fs_sigma2[1]": 19.349010592072222
+      "fs_p[0->0]": 0.9816970344617104,
+      "fs_p[1->0]": 0.06759568391062144,
+      "fs_const[0]": 0.2662071391440173,
+      "fs_const[1]": -0.43800513830528787,
+      "fs_sigma2[0]": 2.540129534386521,
+      "fs_sigma2[1]": 19.347315261663145
     },
     "walk_forward": true
   },
