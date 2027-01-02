@@ -22,7 +22,7 @@ History requested from `1927-12-30`.
 | irx | `yahoo:^IRX` | `data/raw/irx_2027-01-01.csv` | 2027-01-01 | 16,735 |
 | fred_dtb3 | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTB3` | `data/raw/fred_dtb3_2027-01-01.csv` | 2027-01-01 | 19,043 |
 | fred_tb3ms | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=TB3MS` | `data/raw/fred_tb3ms_2027-01-01.csv` | 2027-01-01 | 1,115 |
-| fred_usrec | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=USREC` | `data/raw/fred_usrec_2027-01-01.csv` | 2027-01-01 | 2,064 |
+| fred_usrec | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=USREC` | `data/raw/fred_usrec_2027-01-01.csv` | 2027-01-01 | 2,065 |
 | fred_baa | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAA` | `data/raw/fred_baa_2027-01-01.csv` | 2027-01-01 | 1,295 |
 | fred_aaa | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=AAA` | `data/raw/fred_aaa_2027-01-01.csv` | 2027-01-01 | 1,295 |
 | fred_dbaa | `https://fred.stlouisfed.org/graph/fredgraph.csv?id=DBAA` | `data/raw/fred_dbaa_2027-01-01.csv` | 2027-01-01 | 10,695 |
